@@ -61,8 +61,12 @@ describe("who draws", () => {
     freshPinia();
     expect(useWhoDrawsStore().byApp).toBe(true);
     localStorage.clear();
-    // An iPad before iPadOS 16.4 runs WebAssembly, and cannot unpack the files.
+    // An iPad before iPadOS 16.4 has no DecompressionStream and unpacks in JavaScript (wasm/load.ts): it draws too.
     vi.stubGlobal("DecompressionStream", undefined);
+    freshPinia();
+    expect([useWhoDrawsStore().able, useWhoDrawsStore().byApp]).toEqual([true, false]);
+    // A browser without WebAssembly cannot run the firmware at all: the app draws for it.
+    vi.stubGlobal("WebAssembly", undefined);
     freshPinia();
     expect([useWhoDrawsStore().able, useWhoDrawsStore().byApp]).toEqual([false, true]);
   });

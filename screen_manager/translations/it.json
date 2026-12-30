@@ -5276,6 +5276,24 @@
         "failed": "Impossibile avviare l'anteprima"
       }
     },
+    "dashboard": {
+      "title": "Pannello",
+      "hint": "Il layout salvato, dal vivo a tutta pagina. Tocca, tieni premuto e scorri come sullo schermo.",
+      "look_only": "Solo lettura",
+      "control_question": "Consentire ai tocchi di controllare i dispositivi?",
+      "control_enable": "Consenti controllo dispositivi",
+      "control_detail": "I tocchi ora possono controllare i dispositivi di Home Assistant e modificare le impostazioni di questo schermo. Disattiva il controllo in qualsiasi momento con il pulsante del tocco.",
+      "own_tab": "Apri in una nuova scheda",
+      "exit": "Torna all'editor",
+      "loading": "Caricamento degli schermi…",
+      "unknown": "Questo indirizzo nomina uno schermo che questa casa non ha.",
+      "no_layout": "Questo schermo non ha ancora un layout salvato. Salvane uno nell'editor prima.",
+      "no_wasm": "Questo browser non può eseguire il firmware dello schermo (non ha WebAssembly), di cui il pannello ha bisogno. Aprilo in un browser più recente.",
+      "no_glass": "L'anteprima non conosce il tipo di vetro di questo schermo.",
+      "retry": "Riprova",
+      "back": "Indietro",
+      "open_editor": "Apri nell'editor"
+    },
     "inspector": {
       "kind": {
         "tile": "Riquadro",

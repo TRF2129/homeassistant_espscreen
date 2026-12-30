@@ -29,14 +29,16 @@ The layers, each knowing only the one below it:
 | The protocol | `web/src/wasm/session.ts` | The hello and the numbered messages a screen gets |
 | A screen's glass | `web/src/composables/useScreenGlass.ts` | What a screen is drawn with: its board, pixels, grid, look, inks, plugins and settings |
 | One preview | `web/src/components/FirmwarePreview.vue` | A layout on a glass, kept up to date with Home Assistant, its pages on demand |
-| Who shows it | `GlassFaces.vue` (the editor's pages and cards), `LayoutPictures.vue` (a layout that is only proposed), `ScreenPicture.vue` (a screen of the overview), `SaverPicture.vue` with `wasm/saver.ts` (the screensaver) | |
+| Who shows it | `GlassFaces.vue` (the editor's pages and cards), `LayoutPictures.vue` (a layout that is only proposed), `ScreenPicture.vue` (a screen of the overview), `PreviewDialog.vue` and `DashboardView.vue` (a saved or draft layout under a finger), `SaverPicture.vue` with `wasm/saver.ts` (the screensaver) | |
 | The pixels | `web/src/model/pixels.ts` | A card cut from the firmware's frame, a page without its cards |
 | A picture | `web/src/components/CanvasPicture.vue`, `model/paint-queue.ts` | The glass's pixels at the size they are seen at, all pictures of a frame measured and then painted together |
 
 A new card, a new clock face or a plugin's tile needs nothing in any of these.
 
-Nothing in the editor is touched through the firmware: no finger lands on a preview, and the editor sends Home Assistant
-nothing for one. The full view that did ("Preview") is gone: the pages are the preview.
+A preview that is only looked at takes no finger and sends no action to Home Assistant. **Preview** and **Dashboard**
+explicitly turn on the walk (`FirmwarePreview` `walk`, `composables/useWalk.ts`): the firmware receives the finger, and
+a tap can ask the add-on to show a card or, only with **Taps control devices** on, do something at home. Every other
+preview stays read-only.
 
 ### Every glass its own profile
 
@@ -135,7 +137,8 @@ browser lacks. A CYD's preview is so sent what a CYD is sent.
 
 Home Assistant's ingress compresses no WebAssembly, so the build ships these files packed: `packedFirmware` in
 `web/vite.config.ts` writes each gzipped as an asset of its own, and the editor unpacks it itself with the browser's
-`DecompressionStream`. The packing is fflate's, in JavaScript (`web/packed-firmware.ts`), not node's zlib, whose output
+`DecompressionStream`, or with fflate in JavaScript where that is missing (`web/src/wasm/load.ts` `unpack`). The packing
+is fflate's (`web/packed-firmware.ts`), not node's zlib, whose output
 differs from one machine to another: the bundle in Git has to be the very bytes CI builds, and
 `web/tests/packed-firmware.spec.ts` holds the hash of a fixed packing. They are named `.bin` and served without a
 Content-Encoding, so no server or proxy on the way unpacks them first. `npm run dev` and the tests take the files as they
@@ -576,9 +579,10 @@ not matter. A download that fails is said as well, and is asked again by itself.
 **Who draws.** This browser does, with the firmware in WebAssembly: nothing is quicker, and the app's machine is often a
 Raspberry Pi. The app draws for a browser that cannot (`web/src/stores/who-draws.ts` `byApp`):
 
-- one without WebAssembly, or without `DecompressionStream`, which unpacks the files: an iPad before iPadOS 16.4. The
-  editor itself starts from Safari 15.4 on, since an iPad Air 2 gets nothing newer than iPadOS 15: the build writes nothing
-  later (`vite.config.ts` `target`) and `web/tests/older-browsers.spec.ts` holds the source to what it cannot rewrite;
+- one without WebAssembly. A browser without `DecompressionStream`, an iPad before iPadOS 16.4, unpacks the files with
+  fflate instead (`web/src/wasm/load.ts` `unpack`) and draws in the browser too. The editor itself starts from Safari 15.4
+  on, since an iPad Air 2 gets nothing newer than iPadOS 15: the build writes nothing later (`vite.config.ts` `target`)
+  and `web/tests/older-browsers.spec.ts` holds the source to what it cannot rewrite;
 - one in which the firmware ended twice within five minutes (short of memory, files that do not come);
 - one whose person asked for it: Settings, Drawing the tiles, "Let Home Assistant draw them", kept in that browser.
 
@@ -613,8 +617,8 @@ browser draws it. What has to follow is the conversation alone: how a layout is 
   layout that is replaced, its answer is handed over with whatever is asked next, and until then the plugin's cards wait, as
   they do in a browser.
 - **What differs.** Names stand at their beginning and nothing moves; what a tile reads is asked every fifteen seconds
-  (a page that reads the same in the same minute is not drawn again); and there is no Preview to walk through where the
-  browser cannot run one, since every touch would go to the app and back.
+  (a page that reads the same in the same minute is not drawn again); and there is no Preview or interactive Dashboard
+  where the browser cannot run one, since every touch would go to the app and back (docs/PAGES.md, "The dashboard").
 
 Measured 2026-12-15 on a Home Assistant Yellow (a Raspberry Pi 4 module, Debian 13 in the app's image): Node fetched,
 unpacked, checked and the first page drawn in 10 s, once; then 1.3 to 3 s for the first question after a pause and 0.1 to 0.5 s for

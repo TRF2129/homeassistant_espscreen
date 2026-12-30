@@ -2,11 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Added to the Home Screen (a dashboard above all, #/dashboard/<id>): the page opens as an app of its own, without
+         the browser's chrome, and the glass keeps the room the system's bars take (DashboardView.vue, env() insets). -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Tessera" />
+    <link rel="apple-touch-icon" href="./assets/tessera-mark-IkGnOTnb.png" />
     <title>Tessera</title>
-    <script type="module" crossorigin src="./assets/index-95gZNkDE.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C4DqZ_Hz.css">
+    <script type="module" crossorigin src="./assets/index-Da67nO30.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-SI3CT7-q.css">
   </head>
   <body>
     <!-- Until the editor itself is here (some 800 KB, seconds on a slow line): the Tessera mark

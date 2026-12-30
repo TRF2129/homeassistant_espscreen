@@ -5276,6 +5276,24 @@
         "failed": "Az előnézet nem tudott elindulni"
       }
     },
+    "dashboard": {
+      "title": "Vezérlőpult",
+      "hint": "A mentett elrendezés élőben, az egész oldalon. Koppints, tartsd lenyomva és húzd, mint a kijelzőn.",
+      "look_only": "Csak megtekintés",
+      "control_question": "Engedélyezi, hogy az érintések eszközöket vezéreljenek?",
+      "control_enable": "Eszközvezérlés engedélyezése",
+      "control_detail": "Az érintések mostantól vezérelhetik a Home Assistant eszközeit és módosíthatják ennek a kijelzőnek a beállításait. Az érintés gombbal bármikor kikapcsolhatja a vezérlést.",
+      "own_tab": "Megnyitás új lapon",
+      "exit": "Vissza a szerkesztőbe",
+      "loading": "Kijelzők betöltése…",
+      "unknown": "Ez a cím olyan kijelzőt nevez meg, amilyen nincs ebben az otthonban.",
+      "no_layout": "Ennek a kijelzőnek még nincs mentett elrendezése. Előbb ments egyet a szerkesztőben.",
+      "no_wasm": "Ez a böngésző nem tudja futtatni a kijelző firmware-ét (nincs WebAssembly), amire a vezérlőpultnak szüksége van. Nyisd meg újabb böngészőben.",
+      "no_glass": "Az előnézet nem ismeri ennek a kijelzőnek az üvegtípusát.",
+      "retry": "Újra",
+      "back": "Vissza",
+      "open_editor": "Megnyitás a szerkesztőben"
+    },
     "inspector": {
       "kind": {
         "tile": "Csempe",

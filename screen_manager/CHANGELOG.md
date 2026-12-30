@@ -1,3 +1,6 @@
+## Unreleased
+- **A screen can stay open as a dashboard on a tablet.** Choose **Dashboard** beside Preview or in the screen's menu, then keep its address, open it in its own tab, or add it to an iPad's Home Screen. The saved layout fills the page and the firmware answers taps, holds and swipes as on the screen. Device control starts off and asks before it is enabled. Older iPads can draw the preview too, with a JavaScript unpacker where Safari has no native one. Updating the app is enough.
+
 ## 0.4.137 (firmware 0.85.0)
 - **The tiles of plugins keep their margin.** On the 2.8-inch screens (the CYD) and the 4-inch Hosyond their words and drawings stood only a few pixels from the top and the foot of a tile, and twice as far from its sides. That goes for every plugin you already have. On a tile of one row the margin at the top and the foot is a little smaller, so three lines of words still fit. A plugin's tile has slightly less height on these screens, so one that is full to the edge may leave a line out. Update your screens to get this.
 - **A plugin's words read well after a change between light and dark.** A tile of a plugin could keep dark words on a dark card until its page was drawn again. Update your screens to get this.

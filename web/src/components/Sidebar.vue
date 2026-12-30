@@ -320,6 +320,7 @@ const lastLog = () => {
           </form>
           <!-- What can be done with the screen, as the rows of a menu: quiet until pointed at, the one that removes in red. -->
           <div class="screen-actions-list">
+            <button type="button" class="act open-dashboard" @click="ui.openDashboard(screen.id)"><Icon name="monitor-dashboard" />{{ t("editor.dashboard.title") }}</button>
             <button v-if="renameFor !== screen.id" type="button" class="act rename-screen" @click="startRename(screen)"><Icon name="pencil-outline" />{{ t("editor.sidebar.rename.button") }}</button>
             <!-- The screen's YAML, Override YAML and the secrets they use, to build it with ESPHome on your own computer. -->
             <a v-if="screen.update?.profile" class="act screen-files" :href="`api/firmware/profiles/${encodeURIComponent(screen.update.profile)}/files`" download

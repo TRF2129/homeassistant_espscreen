@@ -5276,6 +5276,24 @@
         "failed": "Não foi possível iniciar a pré-visualização"
       }
     },
+    "dashboard": {
+      "title": "Painel",
+      "hint": "O layout guardado, ao vivo na página inteira. Toque, mantenha premido e deslize como no ecrã.",
+      "look_only": "Apenas ver",
+      "control_question": "Permitir que os toques controlem dispositivos?",
+      "control_enable": "Permitir controlo de dispositivos",
+      "control_detail": "Os toques podem agora controlar dispositivos do Home Assistant e alterar as definições deste ecrã. Desative o controlo a qualquer momento com o botão de toque.",
+      "own_tab": "Abrir num novo separador",
+      "exit": "Voltar ao editor",
+      "loading": "A carregar os ecrãs…",
+      "unknown": "Este endereço nomeia um ecrã que esta casa não tem.",
+      "no_layout": "Este ecrã ainda não tem um layout guardado. Guarde um no editor primeiro.",
+      "no_wasm": "Este navegador não consegue executar o firmware do ecrã (não tem WebAssembly), de que o painel precisa. Abra-o num navegador mais recente.",
+      "no_glass": "A pré-visualização não conhece o tipo de vidro deste ecrã.",
+      "retry": "Tentar novamente",
+      "back": "Voltar",
+      "open_editor": "Abrir no editor"
+    },
     "inspector": {
       "kind": {
         "tile": "Mosaico",

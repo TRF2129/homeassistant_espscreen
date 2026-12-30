@@ -14,8 +14,13 @@ export type PluginCode = { id: string; bytes: Uint8Array };
 export async function unpack(bytes: ArrayBuffer): Promise<ArrayBuffer> {
   const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
   if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
-  if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot unpack the preview's firmware (it has no DecompressionStream).");
-  return new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  if (typeof DecompressionStream === "function") return new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  // Safari before 16.4 has no DecompressionStream (an iPad before iPadOS 16.4, the oldest the editor starts in): fflate
+  // unpacks in JavaScript instead, the same library the build packs with (web/packed-firmware.ts). It comes as a chunk of
+  // its own, which only a browser without the native one fetches.
+  const { gunzipSync } = await import("fflate");
+  const out = gunzipSync(new Uint8Array(bytes));
+  return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
 }
 
 // A file as it comes in, each piece told (model/arrival.ts).

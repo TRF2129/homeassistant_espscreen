@@ -5276,6 +5276,24 @@
         "failed": "Nie udało się uruchomić podglądu"
       }
     },
+    "dashboard": {
+      "title": "Pulpit",
+      "hint": "Zapisany układ, na żywo na całej stronie. Dotykaj, przytrzymuj i przesuwaj jak na ekranie.",
+      "look_only": "Tylko podgląd",
+      "control_question": "Zezwolić dotykom na sterowanie urządzeniami?",
+      "control_enable": "Zezwól na sterowanie urządzeniami",
+      "control_detail": "Dotknięcia mogą teraz sterować urządzeniami Home Assistant i zmieniać ustawienia tego ekranu. Wyłącz sterowanie w dowolnym momencie przyciskiem dotyku.",
+      "own_tab": "Otwórz w nowej karcie",
+      "exit": "Wróć do edytora",
+      "loading": "Wczytywanie ekranów…",
+      "unknown": "Ten adres wskazuje ekran, którego ten dom nie ma.",
+      "no_layout": "Ten ekran nie ma jeszcze zapisanego układu. Najpierw zapisz go w edytorze.",
+      "no_wasm": "Ta przeglądarka nie może uruchomić oprogramowania ekranu (brak WebAssembly), którego potrzebuje pulpit. Otwórz go w nowszej przeglądarce.",
+      "no_glass": "Podgląd nie zna rodzaju szkła tego ekranu.",
+      "retry": "Spróbuj ponownie",
+      "back": "Wstecz",
+      "open_editor": "Otwórz w edytorze"
+    },
     "inspector": {
       "kind": {
         "tile": "Kafelek",

@@ -17,6 +17,9 @@ export const router = createRouter({
     { path: "/", name: "home", component: Nothing },
     // A screen by its inbox entity id (text.kitchen_tile_settings): what the inventory calls it.
     { path: "/screens/:id", name: "screen", component: Nothing },
+    // A screen as a live dashboard in this browser (components/DashboardView.vue): its saved layout, walked through with
+    // taps that control Home Assistant, on the whole page. The address can be kept and opened on a tablet of its own.
+    { path: "/dashboard/:id", name: "dashboard", component: Nothing },
     // Settings opens on the list of its parts; a part (model/settings-parts.ts) is a page of its own.
     { path: `/settings/:part(${APP_SETTINGS_PARTS.join("|")})?`, name: "settings", component: Nothing },
     { path: "/new-screen", name: "new-screen", component: Nothing },
@@ -69,6 +72,7 @@ export async function restoreKeptRoute() {
 }
 
 export const screenRoute = (id: string): RouteLocationRaw => ({ name: "screen", params: { id } });
+export const dashboardRoute = (id: string): RouteLocationRaw => ({ name: "dashboard", params: { id } });
 export const overrideRoute = (profile: string | null): RouteLocationRaw => ({ name: "override", params: { profile: profile ?? "" } });
 export const reportRoute = (id: string): RouteLocationRaw => ({ name: "report", params: { id } });
 export const iconsRoute = (id: string): RouteLocationRaw => ({ name: "icons", params: { id } });

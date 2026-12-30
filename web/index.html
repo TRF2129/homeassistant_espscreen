@@ -2,8 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Added to the Home Screen (a dashboard above all, #/dashboard/<id>): the page opens as an app of its own, without
+         the browser's chrome, and the glass keeps the room the system's bars take (DashboardView.vue, env() insets). -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Tessera" />
+    <link rel="apple-touch-icon" href="./src/assets/tessera-mark.png" />
     <title>Tessera</title>
   </head>
   <body>

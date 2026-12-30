@@ -10,9 +10,9 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { flagSerializer, usePreference } from "../composables/usePreference";
 
-/** Whether this browser can run the firmware: WebAssembly, and what unpacks its files (wasm/load.ts). An iPad before
- * iPadOS 16.4 lacks the second. */
-export const canDraw = () => typeof WebAssembly === "object" && typeof DecompressionStream === "function";
+/** Whether this browser can run the firmware: WebAssembly. Its files come packed, and what unpacks them is native
+ * (DecompressionStream) or JavaScript (fflate, wasm/load.ts unpack), so an iPad before iPadOS 16.4 runs it too. */
+export const canDraw = () => typeof WebAssembly === "object";
 
 // A firmware that ended once is started again (GlassFaces.vue). This many times within this long, and it will not stay.
 const MOST = 2, WITHIN = 5 * 60000;

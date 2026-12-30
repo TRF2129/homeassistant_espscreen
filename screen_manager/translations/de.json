@@ -5276,6 +5276,24 @@
         "failed": "Die Vorschau konnte nicht starten"
       }
     },
+    "dashboard": {
+      "title": "Dashboard",
+      "hint": "Das gespeicherte Layout, live auf der ganzen Seite. Tippen, halten und wischen wie auf dem Bildschirm.",
+      "look_only": "Nur ansehen",
+      "control_question": "Dürfen Tippen Geräte steuern?",
+      "control_enable": "Gerätesteuerung erlauben",
+      "control_detail": "Tippen kann jetzt Geräte in Home Assistant schalten und die Einstellungen dieses Bildschirms ändern. Schalten Sie die Steuerung jederzeit mit der Tipptaste wieder aus.",
+      "own_tab": "In neuem Tab öffnen",
+      "exit": "Zurück zum Editor",
+      "loading": "Bildschirme werden geladen…",
+      "unknown": "Diese Adresse nennt einen Bildschirm, den dieses Zuhause nicht hat.",
+      "no_layout": "Dieser Bildschirm hat noch kein gespeichertes Layout. Speichern Sie zuerst eines im Editor.",
+      "no_wasm": "Dieser Browser kann die Firmware des Bildschirms nicht ausführen (kein WebAssembly), die das Dashboard braucht. Öffnen Sie es in einem neueren Browser.",
+      "no_glass": "Die Vorschau kennt die Glasart dieses Bildschirms nicht.",
+      "retry": "Erneut versuchen",
+      "back": "Zurück",
+      "open_editor": "Im Editor öffnen"
+    },
     "inspector": {
       "kind": {
         "tile": "Kachel",

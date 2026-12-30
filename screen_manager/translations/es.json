@@ -5276,6 +5276,24 @@
         "failed": "La vista previa no pudo iniciarse"
       }
     },
+    "dashboard": {
+      "title": "Panel",
+      "hint": "El diseño guardado, en vivo a pantalla completa. Toca, mantén y desliza como en la pantalla.",
+      "look_only": "Solo mirar",
+      "control_question": "¿Permitir que los toques controlen dispositivos?",
+      "control_enable": "Permitir control de dispositivos",
+      "control_detail": "Los toques ahora pueden controlar dispositivos de Home Assistant y cambiar los ajustes de esta pantalla. Desactiva el control cuando quieras con el botón de toque.",
+      "own_tab": "Abrir en una pestaña nueva",
+      "exit": "Volver al editor",
+      "loading": "Cargando tus pantallas…",
+      "unknown": "Esta dirección nombra una pantalla que este hogar no tiene.",
+      "no_layout": "Esta pantalla aún no tiene un diseño guardado. Guarda uno en el editor primero.",
+      "no_wasm": "Este navegador no puede ejecutar el firmware de la pantalla (no tiene WebAssembly), que el panel necesita. Ábrelo en un navegador más nuevo.",
+      "no_glass": "La vista previa no conoce el tipo de cristal de esta pantalla.",
+      "retry": "Intentar de nuevo",
+      "back": "Atrás",
+      "open_editor": "Abrir en el editor"
+    },
     "inspector": {
       "kind": {
         "tile": "Mosaico",

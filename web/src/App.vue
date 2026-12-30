@@ -10,6 +10,7 @@ import CommandPalette from "./components/CommandPalette.vue";
 import ConfirmDialog from "./components/ConfirmDialog.vue";
 import ConnectionBar from "./components/ConnectionBar.vue";
 import ScreenView from "./components/ScreenView.vue";
+import DashboardView from "./components/DashboardView.vue";
 import EmptyState from "./components/EmptyState.vue";
 import HomeView from "./components/HomeView.vue";
 import AppSettingsView from "./components/AppSettingsView.vue";
@@ -68,15 +69,21 @@ const main = useTemplateRef<HTMLElement>("main");
 watch(() => [ui.route, scr.selected], () => { if (main.value) main.value.scrollTop = 0; }, { flush: "post" });
 onKeyStroke("Escape", () => { ui.sideOpen = false; }, { target: document });
 // The welcome tour (components/WelcomeTour.vue) opens by itself once in a browser that never showed it, as soon as the
-// add-on has answered, so it lies over the editor as it is and not over its loading page.
-watch(() => inv.loaded, (loaded) => { if (loaded && !ui.welcomeSeen) ui.openWelcome(); }, { immediate: true });
-// ⌘K (Ctrl+K) opens the search from anywhere, unless a question of the editor's is open.
-onKeyStroke((e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !question.value,
+// add-on has answered, so it lies over the editor as it is and not over its loading page. A dashboard opened by its own
+// address is not the editor: nothing lies over the glass.
+watch(() => inv.loaded, (loaded) => { if (loaded && !ui.welcomeSeen && ui.route !== "#dashboard") ui.openWelcome(); }, { immediate: true });
+// ⌘K (Ctrl+K) opens the search from anywhere in the editor, unless a question is open. A standalone dashboard has no search.
+onKeyStroke((e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !question.value && ui.route !== "#dashboard",
   (e) => { e.preventDefault(); ui.palette = !ui.palette; }, { target: document });
 </script>
 
 <template>
-  <div class="app" :class="{ dragging: dragging.active, phone: ui.phone, 'side-folded': sidebar.folded, 'side-resizing': sidebar.resizing }"
+  <!-- A screen as a dashboard (components/DashboardView.vue): the whole page is its glass, with none of the editor around it. -->
+  <template v-if="ui.route === '#dashboard'">
+    <DashboardView />
+    <ConfirmDialog />
+  </template>
+  <div v-else class="app" :class="{ dragging: dragging.active, phone: ui.phone, 'side-folded': sidebar.folded, 'side-resizing': sidebar.resizing }"
     :style="{ '--side-w': `${sidebar.shownWidth}px` }">
     <!-- On a phone the sidebar is a sheet from the left, everything it holds on a wider page, behind the menu key of
          the overview, of a screen and of every other page. -->
@@ -93,9 +100,10 @@ onKeyStroke((e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !q
       <KeepAlive :include="builds.installing ? ['InstallerView'] : []"><component :is="view" /></KeepAlive>
     </main>
     <FirstDrawing />
-    <Toast />
     <CommandPalette />
     <ConfirmDialog />
     <WelcomeTour />
   </div>
+  <!-- The toast stands over either: the editor's, and a dashboard's (a save's word, an error). -->
+  <Toast />
 </template>

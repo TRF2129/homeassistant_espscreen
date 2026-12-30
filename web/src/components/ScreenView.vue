@@ -239,6 +239,7 @@ useEventListener(document, "keydown", onKey);
             <button type="button" role="menuitem" :disabled="!doc.redoCount" :title="doc.redoWhat ? t('editor.undo.redo', { what: doc.redoWhat }) : undefined" @click="doc.redo"><Icon name="redo" />{{ t("editor.pages.redo") }}</button>
           </div>
           <UiMenuItem v-if="who.able" id="phone-preview" icon="play" @select="ui.tab = 'layout'; ui.previewOpen = true">{{ t("editor.preview.title") }}</UiMenuItem>
+          <UiMenuItem v-if="who.able" id="phone-dashboard" icon="monitor-dashboard" @select="closeMenu(); ui.openDashboard(screen.id)">{{ t("editor.dashboard.title") }}</UiMenuItem>
           <UiMenuItem icon="file-plus-outline" @select="ui.tab = 'layout'; ui.pageWizardOpen = true">{{ t("editor.layout.add_page") }}</UiMenuItem>
           <UiMenuItem icon="view-column-outline" @select="ui.tab = 'layout'; ui.pagesSheet = true">{{ t("editor.phone.pages_order") }}</UiMenuItem>
           <UiMenuItem icon="page-layout-header" @select="ui.tab = 'layout'; insp.openBar(0, doc.barPage)">{{ t("editor.page.edit_bar") }}</UiMenuItem>
@@ -253,6 +254,7 @@ useEventListener(document, "keydown", onKey);
         <UiMenuItem id="identify" icon="monitor-eye" :hint="t('editor.screen_view.menu.identify_hint')" :disabled="!scr.canAlert(screen) || !screen.online"
           :title="scr.canAlert(screen) ? '' : t('editor.screen_view.menu.identify_needs')" @select="scr.identify(screen)">{{ t("editor.screen_view.menu.identify") }}</UiMenuItem>
         <UiMenuItem id="inspect" icon="database-search-outline" @select="inspectAll">{{ t("editor.common.read_current_data") }}</UiMenuItem>
+        <UiMenuItem v-if="who.able" id="open-dashboard" icon="monitor-dashboard" :hint="t('editor.dashboard.hint')" @select="closeMenu(); ui.openDashboard(screen.id)">{{ t("editor.dashboard.title") }}</UiMenuItem>
         <UiMenuItem v-if="!screen.virtual" id="report-screen" icon="help-circle-outline" @select="openReport">{{ t("editor.report.button") }}</UiMenuItem>
         <UiMenuItem v-if="updateReady" id="update-screen" icon="update" :hint="screen.update?.target" @select="builds.startUpdate(screen)">{{ t("editor.screen_view.menu.update") }}</UiMenuItem>
         <UiMenuSeparator />

@@ -27,10 +27,11 @@ describe("The firmware preview's binary, packed", () => {
     expect(await unpack(raw)).toBe(raw);
     expect([...new Uint8Array(raw, 0, 4)]).toEqual([0x00, 0x61, 0x73, 0x6d]);
   });
-  it("says so when the browser cannot unpack it", async () => {
+  it("unpacks in JavaScript where the browser has no DecompressionStream (an iPad before iPadOS 16.4)", async () => {
     vi.stubGlobal("DecompressionStream", undefined);
-    const packed = packFirmware(Buffer.from("firmware"));
-    await expect(unpack(new Uint8Array(packed).buffer)).rejects.toThrow(/cannot unpack/);
+    const raw = Buffer.from("firmware".repeat(4096));
+    const unpacked = new Uint8Array(await unpack(new Uint8Array(packFirmware(raw)).buffer));
+    expect(Buffer.from(unpacked).equals(raw)).toBe(true);
     vi.unstubAllGlobals();
   });
   it("packs the same bytes on every machine, so the bundle in Git is the one CI builds", () => {

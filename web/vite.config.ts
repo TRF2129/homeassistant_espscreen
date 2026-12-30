@@ -117,8 +117,8 @@ export default defineConfig({
     outDir: "../screen_manager/app/static",
     emptyOutDir: false,
     // The oldest browser the editor starts in: the Safari of an iPad that gets no newer one (an iPad Air 2, iPadOS 15). It
-    // cannot run the preview, so the app draws for it (docs/EMULATOR_ARCHITECTURE.md, "Who draws"). Naming Safari also
-    // writes the prefixes it still wants (-webkit-user-select).
+    // runs the preview too: what unpacks the files is native or fflate (src/wasm/load.ts, docs/EMULATOR_ARCHITECTURE.md,
+    // "Who draws"). Naming Safari also writes the prefixes it still wants (-webkit-user-select).
     target: ["es2022", "safari15.4"],
   },
   server: {

@@ -51,6 +51,22 @@ there; `tests/test_preview_questions.py` fails on one that is in neither.
 
 While the Preview is open, the firmware that draws the pages behind it rests.
 
+### The dashboard
+
+**Dashboard**, beside Preview in the toolbar and in the screen's menu, opens the saved layout as a live page of its own
+(`DashboardView.vue`). It is for a tablet that stays on a wall, an iPad above all: `#/dashboard/<inbox id>` can be kept,
+opened in its own tab, or added to the Home Screen. The glass keeps its own proportions and fills the page, the small
+keys stand back after six seconds without a touch, and a browser with the Screen Wake Lock API stays awake while the
+page is in sight. There is no second drawing of a card: the same `FirmwarePreview` and `useWalk` as Preview draw and
+answer the finger.
+
+The dashboard reads the screen's saved `page_document` and its `sourceGrid`, never the editor's draft. Opening it does
+not select the screen or discard unsaved work. A tap, hold and swipe work as on the glass. **Taps control devices** is
+off on every visit, and the dashboard asks before turning it on. The choice is not kept in the browser, so a kept
+address cannot inherit permission to control a home. While it is off, tile windows and page navigation still work, but
+nothing at home changes. A browser without WebAssembly gets a message and a way back, not the app's picture drawer:
+app-side drawing has no interactive walk.
+
 ### The mockup's scale
 
 A page in the editor is a picture of a screen that may hang in another room, so inside a tile it has to look as it does
@@ -257,7 +273,7 @@ editor's own controls are Material Design Icons, listed in `web/src/model/ui-ico
 
 What is open is in the page's address, and nowhere else: the editor has one router (vue-router with a hash history,
 `web/src/router.ts`, since the page lives in Home Assistant's ingress iframe where only the hash is the page's own).
-`#/` is the overview, `#/screens/<inbox id>` a screen, `#/screens/<inbox id>/report` its troubleshooting report
+`#/` is the overview, `#/screens/<inbox id>` a screen, `#/dashboard/<inbox id>` its saved layout as a live dashboard (see "The dashboard"), `#/screens/<inbox id>/report` its troubleshooting report
 (docs/REPORTS.md) and `#/screens/<inbox id>/icons` the icons it takes beside the fixed set (docs/ICONS.md).
 `#/settings`, `#/new-screen`, `#/firmware`, `#/events` and `#/plugins` are the pages of the app, `#/settings/<part>`
 one part of Settings, and `#/events/<kind>` one part of Events (`alerts`, `doorbell`, `alarm`, `calls`, or a source of signals by its id, such as `zoom` or a plugin); `#/alerts`,
@@ -273,8 +289,8 @@ reload at the bare address: the route is mirrored into the hash of Home Assistan
 at the overview goes back to what that hash or the tab says (`restoreKeptRoute`). Leaving a screen with unsaved changes by the address bar asks the same question as the sidebar does
 (`router.beforeEach` in the session store), and a no leaves the page and the address where they were. Code never reads
 or writes `location.hash`: a view is opened with `ui.go()` (the route names the pages know, `""` being the open screen
-or the overview), a screen with `session.select()`, an override with `ui.openOverride()`; what is open is read from
-`ui.route`, `scr.selected` and `ui.overrideProfile`.
+or the overview), a screen with `session.select()`, an override with `ui.openOverride()`, a dashboard with `ui.openDashboard()`; what is open is read from
+`ui.route`, `scr.selected`, `ui.overrideProfile` and `ui.dashboardScreen`.
 
 ### Pages of parts
 

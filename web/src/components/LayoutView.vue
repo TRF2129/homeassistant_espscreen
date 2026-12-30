@@ -182,6 +182,8 @@ function onCanvasClick(e: MouseEvent) {
       <button type="button" id="undo" class="icon-btn" :disabled="!doc.undoCount" :aria-label="undoText" :title="`${undoText} · ⌘Z`" @click="doc.undo"><Icon name="undo" /></button>
       <button type="button" id="redo" class="icon-btn" :disabled="!doc.redoCount" :aria-label="redoText" :title="`${redoText} · ⇧⌘Z`" @click="doc.redo"><Icon name="redo" /></button>
       <button v-if="who.able" type="button" id="toolbar-preview" class="btn ghost" :title="t('editor.preview.hint')" @click="ui.previewOpen = true"><Icon name="play" />{{ t('editor.preview.title') }}</button>
+      <!-- The saved layout as a live dashboard on the whole page (DashboardView.vue), to keep open on a tablet. -->
+      <button v-if="who.able && scr.currentScreen" type="button" id="toolbar-dashboard" class="btn ghost" :title="t('editor.dashboard.hint')" @click="ui.openDashboard(scr.currentScreen.id)"><Icon name="monitor-dashboard" />{{ t('editor.dashboard.title') }}</button>
       <span class="spacer"></span>
       <div class="seg views" role="group" :aria-label="t('editor.pages.mode')">
         <button type="button" :aria-pressed="doc.editorMode === 'simple'" @click="doc.setEditorMode('simple')"><Icon name="view-column-outline" />{{ t('editor.pages.view_row') }}</button>

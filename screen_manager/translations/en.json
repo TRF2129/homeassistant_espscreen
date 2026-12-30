@@ -4779,6 +4779,24 @@
         "failed": "The preview could not start"
       }
     },
+    "dashboard": {
+      "title": "Dashboard",
+      "hint": "The saved layout, live on the whole page. Tap, hold and swipe as on the screen.",
+      "look_only": "Look only",
+      "control_question": "Allow taps to control devices?",
+      "control_enable": "Allow device control",
+      "control_detail": "Taps can now switch Home Assistant devices and change this screen's settings. Switch control off again at any time with the tap key.",
+      "own_tab": "Open in a new tab",
+      "exit": "Back to the editor",
+      "loading": "Loading your screens…",
+      "unknown": "This address names a screen this home does not have.",
+      "no_layout": "This screen has no saved layout yet. Save one in the editor first.",
+      "no_wasm": "This browser cannot run the screen's firmware (it has no WebAssembly), which the dashboard needs. Open it in a newer browser.",
+      "no_glass": "The preview does not know this screen's kind of glass.",
+      "retry": "Try again",
+      "back": "Back",
+      "open_editor": "Open in the editor"
+    },
     "inspector": {
       "kind": {
         "tile": "Tile",

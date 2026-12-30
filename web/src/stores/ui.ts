@@ -13,12 +13,12 @@ import { whenBarFontsLoad } from "../model/topbar";
 import { flagSerializer, usePreference } from "../composables/usePreference";
 import { showText } from "../composables/useConfirm";
 import { atMost, useAtMost } from "../composables/useWidths";
-import { iconsRoute, overrideRoute, reportRoute, router } from "../router";
+import { dashboardRoute, iconsRoute, overrideRoute, reportRoute, router } from "../router";
 import { APP_SETTINGS_PARTS, SCREEN_SETTINGS_PARTS, type AppSettingsPart, type ScreenSettingsPart } from "../model/settings-parts";
 
 // ---- Routes: the pages of the app as the code names them, "" for the main view (the open screen, else the overview) ----
 // The address itself is the router's (router.ts: #/settings, #/screens/<id>, ...); these names stay for every caller.
-export const routes = ["", "#settings", "#new-screen", "#firmware", "#events", "#override", "#plugins", "#report", "#icons"] as const;
+export const routes = ["", "#settings", "#new-screen", "#firmware", "#events", "#override", "#plugins", "#report", "#icons", "#dashboard"] as const;
 /** A part of Events (#/events/<kind>): one of EVENT_PARTS (model/settings-parts.ts) or a source of signals by its id. */
 export type EventKind = string;
 export type Route = (typeof routes)[number];
@@ -221,6 +221,10 @@ export const useUiStore = defineStore("ui", () => {
   // The screen whose icons are open (#/screens/<id>/icons, components/ScreenIconsPanel.vue).
   const iconsScreen = computed(() => current.value.name === "icons" ? (String(current.value.params.id || "") || null) : null);
   function openIcons(id: string) { return router.push(iconsRoute(id)); }
+  // The screen shown as a live dashboard (#/dashboard/<id>, components/DashboardView.vue): its saved layout, full page,
+  // taps that control Home Assistant. The editor keeps its place: the dashboard is a view of its own, not a tab.
+  const dashboardScreen = computed(() => current.value.name === "dashboard" ? (String(current.value.params.id || "") || null) : null);
+  function openDashboard(id: string) { return router.push(dashboardRoute(id)); }
 
   // ---- The library drawer along the bottom (app 0.4.32): open or folded, remembered in this browser, and its filters ----
   const libraryOpen = usePreference("esp-screens.library-open", true, { serializer: { read: (raw) => raw !== "0", write: (open) => (open ? "1" : "0") } });
@@ -263,7 +267,7 @@ export const useUiStore = defineStore("ui", () => {
     notice, toast, dismissToast, copyText, openIntegrations,
     tab, menuOpen, palette, addSheet, pagesSheet, pageWizardOpen, autoLayoutOpen, previewOpen, welcomeOpen, welcomeSeen, openWelcome,
     narrowPhone, fullEditor, phone, setFullEditor, sideOpen,
-    route, screenNamed, go, setMainView, chatOpen, openChat, settingsPart, openSettings, screenSettingsPart, openScreenSettings, storagePart, openStorage, overrideProfile, openOverride, reportScreen, openReport, iconsScreen, openIcons, eventsKind, openEvents,
+    route, screenNamed, go, setMainView, chatOpen, openChat, settingsPart, openSettings, screenSettingsPart, openScreenSettings, storagePart, openStorage, overrideProfile, openOverride, reportScreen, openReport, iconsScreen, openIcons, dashboardScreen, openDashboard, eventsKind, openEvents,
     libraryOpen, libraryView, filter, search, room, place, hidePlaced, growTip, growTips, lookTip, lookTips,
     now, fontsVersion, start,
   };

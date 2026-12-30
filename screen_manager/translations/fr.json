@@ -5276,6 +5276,24 @@
         "failed": "L'aperçu n'a pas pu démarrer"
       }
     },
+    "dashboard": {
+      "title": "Tableau de bord",
+      "hint": "La disposition enregistrée, en direct sur toute la page. Touchez, maintenez et balayez comme sur l'écran.",
+      "look_only": "Lecture seule",
+      "control_question": "Autoriser les commandes tactiles des appareils ?",
+      "control_enable": "Autoriser la commande des appareils",
+      "control_detail": "Les touchers peuvent maintenant commander des appareils Home Assistant et modifier les réglages de cet écran. Désactivez la commande à tout moment avec le bouton tactile.",
+      "own_tab": "Ouvrir dans un nouvel onglet",
+      "exit": "Retour à l'éditeur",
+      "loading": "Chargement de vos écrans…",
+      "unknown": "Cette adresse nomme un écran que cette maison n'a pas.",
+      "no_layout": "Cet écran n'a pas encore de disposition enregistrée. Enregistrez-en une dans l'éditeur d'abord.",
+      "no_wasm": "Ce navigateur ne peut pas exécuter le firmware de l'écran (pas de WebAssembly), dont le tableau de bord a besoin. Ouvrez-le dans un navigateur plus récent.",
+      "no_glass": "L'aperçu ne connaît pas le type de verre de cet écran.",
+      "retry": "Réessayer",
+      "back": "Retour",
+      "open_editor": "Ouvrir dans l'éditeur"
+    },
     "inspector": {
       "kind": {
         "tile": "Tuile",

@@ -4779,6 +4779,24 @@
         "failed": "De voorvertoning kon niet starten"
       }
     },
+    "dashboard": {
+      "title": "Dashboard",
+      "hint": "De opgeslagen indeling, live op de hele pagina. Tik, houd vast en veeg zoals op het scherm.",
+      "look_only": "Alleen kijken",
+      "control_question": "Toestaan dat aanrakingen apparaten bedienen?",
+      "control_enable": "Bediening van apparaten toestaan",
+      "control_detail": "Aanrakingen kunnen nu Home Assistant-apparaten bedienen en de instellingen van dit scherm wijzigen. Schakel de bediening op elk moment weer uit met de aanraaktoets.",
+      "own_tab": "Openen in een nieuw tabblad",
+      "exit": "Terug naar de editor",
+      "loading": "Schermen laden…",
+      "unknown": "Dit adres noemt een scherm dat dit huis niet heeft.",
+      "no_layout": "Dit scherm heeft nog geen opgeslagen indeling. Sla er eerst een op in de editor.",
+      "no_wasm": "Deze browser kan de firmware van het scherm niet uitvoeren (geen WebAssembly), die het dashboard nodig heeft. Open het in een nieuwere browser.",
+      "no_glass": "Het voorbeeld kent het soort glas van dit scherm niet.",
+      "retry": "Opnieuw proberen",
+      "back": "Terug",
+      "open_editor": "Openen in de editor"
+    },
     "inspector": {
       "kind": {
         "tile": "Tegel",
