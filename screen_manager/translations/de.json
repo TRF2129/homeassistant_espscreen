@@ -4542,6 +4542,8 @@
       "done": "Fertig",
       "key_more": "API-Schlüssel anzeigen",
       "pick_title": "Welchen Bildschirm hast du?",
+      "ipad_dashboard": "iPad-/Tablet-Dashboard",
+      "ipad_dashboard_hint": "Erstelle ein virtuelles Dashboard in iPad-Größe. Keine Firmware-Installation.",
       "pick_intro": "Wähle dein Board. Suche nach Marke, Größe oder Aufdruck.",
       "search": "Nach Marke, Größe oder Modell suchen",
       "sizes": {
@@ -5274,7 +5276,11 @@
       "not_kept": "Dieser Browser konnte den Vorschau-Bildschirm nicht speichern: Sein Speicher ist voll oder gesperrt.",
       "loading": {
         "failed": "Die Vorschau konnte nicht starten"
-      }
+      },
+      "kind": "Vorschautyp",
+      "kind_ipad": "iPad-Anzeigevoreinstellungen",
+      "kind_board": "ESP32-Platinenprofile",
+      "ipad_profile": "iPad-Anzeigevoreinstellung"
     },
     "dashboard": {
       "title": "Dashboard",

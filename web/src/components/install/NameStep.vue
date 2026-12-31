@@ -7,7 +7,7 @@
 // show what it does (GridSettings.vue). A preview screen asks its name and its glass here instead.
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { boardTitle } from "../../model/boards";
-import { PREVIEW_SIDE_MAX } from "../../model/preview";
+import { ipadPreviews, PREVIEW_SIDE_MAX } from "../../model/preview";
 import { injectInstaller } from "../../composables/useInstaller";
 import { t } from "../../i18n";
 import DeviceArt from "../DeviceArt.vue";
@@ -17,11 +17,18 @@ import UiSelect from "../ui/UiSelect.vue";
 import UnfinishedCard from "./UnfinishedCard.vue";
 
 const install = injectInstaller();
-// iPad display classes first, then the physical boards. A preset fills the resolution and grid; Override still lets
-// someone change either before creating the browser-local virtual screen.
-const profileChoices = computed(() => install.previews.map((profile) => [profile.key,
-  (profile.group === "ipad" ? "iPad · " : "") + profile.name + " · " + profile.shape.width + " × " + profile.shape.height +
-  " · " + t(`editor.installer.orientation_${profile.orientation}`)] as [string, string]));
+// Tablet displays and physical board profiles are separate choices: an iPad preset must not be buried in the long
+// ESP32 board list. A preset fills the resolution and grid; Override can still adjust either before creation.
+const ipadChoices = computed(() => ipadPreviews.map((profile) => [profile.key,
+  profile.name + " · " + profile.shape.width + " × " + profile.shape.height + " · " + t(`editor.installer.orientation_${profile.orientation}`)] as [string, string]));
+const profileChoices = computed(() => install.previews.filter((profile) => profile.group !== "ipad").map((profile) => [profile.key,
+  profile.name + " · " + profile.shape.width + " × " + profile.shape.height + " · " + t(`editor.installer.orientation_${profile.orientation}`)] as [string, string]));
+const ipadSelected = computed(() => ipadPreviews.some((profile) => profile.key === install.previewForm.profile));
+function chooseKind(kind: "ipad" | "board") {
+  const list = kind === "ipad" ? ipadPreviews : install.previews.filter((profile) => profile.group !== "ipad");
+  const profile = list[0];
+  if (profile) install.previewForm.profile = profile.key;
+}
 // The room it has stands first, so an Enter on the list as it opens changes nothing; "No room" is the last line.
 const NONE = "\0none";
 const roomItems = computed(() => {
@@ -71,6 +78,8 @@ watch(() => install.unfinishedHere?.file, async (file) => { if (file) { await ne
               <small v-if="install.form.room && !install.form.room.id">{{ t("editor.installer.flow.room_new") }}</small><Icon name="chevron-down" />
             </button>
           </template>
+
+
         </UiPicker>
         <small id="room-hint">{{ t("editor.installer.flow.room_hint") }}</small>
       </div>
@@ -99,8 +108,15 @@ watch(() => install.unfinishedHere?.file, async (file) => { if (file) { await ne
           <input id="virtual-name" v-model="install.form.friendly_name" required maxlength="60" :placeholder="t('editor.preview.name_placeholder')" autocomplete="off" />
         </div>
         <div class="field">
-          <label class="f-label" for="virtual-profile">{{ t("editor.preview.profile") }}</label>
-          <UiSelect id="virtual-profile" v-model="install.previewForm.profile" :options="profileChoices" />
+          <span class="f-label" id="preview-kind-label">{{ t("editor.preview.kind") }}</span>
+          <div class="preview-kinds" role="group" aria-labelledby="preview-kind-label">
+            <button type="button" id="preview-kind-ipad" :aria-pressed="ipadSelected" @click="chooseKind('ipad')">{{ t("editor.preview.kind_ipad") }}</button>
+            <button type="button" id="preview-kind-board" :aria-pressed="!ipadSelected" @click="chooseKind('board')">{{ t("editor.preview.kind_board") }}</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="f-label" for="virtual-profile">{{ t(ipadSelected ? "editor.preview.ipad_profile" : "editor.preview.profile") }}</label>
+          <UiSelect id="virtual-profile" v-model="install.previewForm.profile" :options="ipadSelected ? ipadChoices : profileChoices" />
           <small>{{ t("editor.preview.design_only") }}</small>
         </div>
         <details class="advanced">
@@ -115,3 +131,9 @@ watch(() => install.unfinishedHere?.file, async (file) => { if (file) { await ne
     </template>
   </section>
 </template>
+
+<style scoped>
+.preview-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.preview-kinds button { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink-2); font: inherit; cursor: pointer; }
+.preview-kinds button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+</style>

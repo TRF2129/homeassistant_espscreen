@@ -4542,6 +4542,8 @@
       "done": "Gotowe",
       "key_more": "Pokaż klucz API",
       "pick_title": "Jaki masz ekran?",
+      "ipad_dashboard": "Panel iPada/tabletu",
+      "ipad_dashboard_hint": "Utwórz wirtualny panel w rozmiarze iPada. Bez instalacji oprogramowania układowego.",
       "pick_intro": "Wybierz płytkę. Szukaj po marce, rozmiarze lub nadruku.",
       "search": "Szukaj po marce, rozmiarze lub modelu",
       "sizes": {
@@ -5274,7 +5276,11 @@
       "not_kept": "Ta przeglądarka nie mogła zapisać ekranu podglądu: jej pamięć jest pełna lub zablokowana.",
       "loading": {
         "failed": "Nie udało się uruchomić podglądu"
-      }
+      },
+      "kind": "Typ podglądu",
+      "kind_ipad": "Presety ekranu iPada",
+      "kind_board": "Profile płytek ESP32",
+      "ipad_profile": "Preset ekranu iPada"
     },
     "dashboard": {
       "title": "Pulpit",

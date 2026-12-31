@@ -87,6 +87,36 @@ describe("New screen, one question a step", () => {
     expect(view.find("#setup-next").exists()).toBe(false);
   });
 
+  it("offers an iPad dashboard directly from the first screen choice", async () => {
+    const { view } = await open();
+    const entry = view.find("#ipad-dashboard");
+    expect(entry.exists()).toBe(true);
+    expect(entry.text()).toContain(t("editor.installer.ipad_dashboard"));
+    await entry.trigger("click");
+    await flush();
+    expect(at(view)).toBe("name");
+    expect(view.find("#virtual-profile").exists()).toBe(true);
+    expect(view.find("#virtual-create").exists()).toBe(true);
+    expect(view.find("#install-go").exists()).toBe(false);
+  });
+
+  it("defaults the iPad route to mini 1 and keeps tablet presets separate from ESP32 profiles", async () => {
+    const { view } = await open();
+    await view.find("#ipad-dashboard").trigger("click");
+    await flush();
+    expect(view.find("#preview-kind-ipad").attributes("aria-pressed")).toBe("true");
+    expect(view.find("#virtual-profile").text()).toContain("iPad mini 1 (7.9-inch)");
+    expect(view.find("#virtual-profile").text()).toContain("1024 × 768");
+    expect(view.find("#virtual-profile").text()).not.toContain("Waveshare");
+    await view.find("#virtual-name").setValue("Wall iPad");
+    await view.find("#install-form").trigger("submit");
+    await flush();
+    const screens = useInventoryStore().inventory.screens;
+    expect(screens).toHaveLength(1);
+    expect(screens[0]).toMatchObject({ name: "Wall iPad", virtual: true, board: "virtual720", orientation: "landscape" });
+    expect(screens[0].shape).toMatchObject({ width: 1024, height: 768, columns: 4, rows: 6 });
+  });
+
   it("offers the screens the website has a shop link for under the recommended boards, and nothing without one", async () => {
     const shop = { board: "reterminald1001", name: "reTerminal D1001", shop: "Seeed Studio", url: "https://shop.example/d1001?ref=t", discount: "5% off", code: "CODE5", photo: true };
     const { view } = await open({ shops: [shop] });

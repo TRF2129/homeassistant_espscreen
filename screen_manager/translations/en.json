@@ -2747,9 +2747,9 @@
         "lock_only_hint": "This screen can lock but never unlock or open. Good for a screen in a porch, a garage or a child's room."
       },
       "tilt_open": {
-        "label": "Slats open at",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Slats open at",
         "100_hint": "Home Assistant's rule: 0 % is closed, 100 % is fully open.",
         "50_hint": "For blinds that are open at 50 % and closed at 0 % and 100 %, one way and the other, such as the SwitchBot Blind Tilt."
       },
@@ -4045,6 +4045,8 @@
       "done": "Done",
       "key_more": "Show the API key",
       "pick_title": "Which screen do you have?",
+      "ipad_dashboard": "iPad / tablet dashboard",
+      "ipad_dashboard_hint": "Create a virtual dashboard with an iPad screen size. No firmware installation.",
       "pick_intro": "Pick your board. Search by brand, size or what is printed on it.",
       "search": "Search by brand, size or model",
       "sizes": {
@@ -4777,7 +4779,11 @@
       "not_kept": "This browser couldn't store the preview screen: its storage is full or blocked.",
       "loading": {
         "failed": "The preview could not start"
-      }
+      },
+      "kind": "Preview type",
+      "kind_ipad": "iPad display presets",
+      "kind_board": "ESP32 board profiles",
+      "ipad_profile": "iPad display preset"
     },
     "dashboard": {
       "title": "Dashboard",

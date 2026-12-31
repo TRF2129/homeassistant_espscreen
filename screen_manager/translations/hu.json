@@ -4542,6 +4542,8 @@
       "done": "Kész",
       "key_more": "API-kulcs megjelenítése",
       "pick_title": "Milyen kijelződ van?",
+      "ipad_dashboard": "iPad-/tablet-irányítópult",
+      "ipad_dashboard_hint": "Virtuális irányítópult létrehozása iPad-méretben. Firmware-telepítés nélkül.",
       "pick_intro": "Válaszd ki a lapkát. Keress márkára, méretre vagy a feliratra.",
       "search": "Keresés márka, méret vagy modell szerint",
       "sizes": {
@@ -5274,7 +5276,11 @@
       "not_kept": "Ez a böngésző nem tudta tárolni az előnézeti kijelzőt: a tárhelye megtelt vagy le van tiltva.",
       "loading": {
         "failed": "Az előnézet nem tudott elindulni"
-      }
+      },
+      "kind": "Előnézet típusa",
+      "kind_ipad": "iPad-kijelző előbeállítások",
+      "kind_board": "ESP32 lap profilok",
+      "ipad_profile": "iPad-kijelző előbeállítás"
     },
     "dashboard": {
       "title": "Vezérlőpult",

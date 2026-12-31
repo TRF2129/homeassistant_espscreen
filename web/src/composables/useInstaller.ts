@@ -8,7 +8,7 @@ import { computed, inject, type InjectionKey, onBeforeUnmount, onMounted, proxyR
 import { send } from "../api";
 import { t } from "../i18n";
 import { afterBrowserBuild, errorLine, firmwareImage, memoryText } from "../model/firmware-job";
-import { customPreview, previewProfiles } from "../model/preview";
+import { customPreview, ipadPreviews, previewProfiles } from "../model/preview";
 import { boardAbilities, boardList } from "../model/boards";
 import { areaCalled, areaNames, bestGrid as bestOf, boardOrientations, familyOf, firstCable, installStages, nameClash, pluginChoice, profileRequest, prebuiltPath,
   roomOf, screenPorts, type Area, type Cable, type InstallForm, type InstallStage, type PrebuiltOffer, type SizeFilter } from "../model/installer";
@@ -122,7 +122,8 @@ export function useInstaller() {
   const boards = computed<Record<string, BoardChoice>>(() => data.value?.boards || {});
   const boardRows = computed(() => boardList(boards.value));
   const previews = computed(() => previewProfiles(boards.value));
-  const previewForm = reactive({ profile: customPreview.key, width: 720, height: 720, columns: 2, rows: 3 });
+  const defaultIpad = ipadPreviews.find((profile) => profile.key === "ipad-ipad-mini-1-landscape") || customPreview;
+  const previewForm = reactive({ profile: defaultIpad.key, width: defaultIpad.shape.width, height: defaultIpad.shape.height, columns: defaultIpad.shape.columns, rows: defaultIpad.shape.rows });
   const previewProfile = computed(() => previews.value.find((profile) => profile.key === previewForm.profile) || customPreview);
   watch(() => previewForm.profile, () => Object.assign(previewForm, previewProfile.value.shape));
   const chosen = computed(() => boards.value[form.board]);
@@ -552,7 +553,13 @@ export function useInstaller() {
     await refresh();
     if (boards.value[key]) await refresh();
   }
-  function tryVirtual() { mode.value = "virtual"; }
+  function tryVirtual() {
+    // The iPad route starts on a named tablet display, not the custom ESP32-shaped canvas.
+    const ipad = ipadPreviews.find((profile) => profile.key === "ipad-ipad-mini-1-landscape") || customPreview;
+    previewForm.profile = ipad.key;
+    Object.assign(previewForm, ipad.shape);
+    mode.value = "virtual";
+  }
   function realScreen() { mode.value = "physical"; step.value = 1; }
   function pickWay(value: string) { form.target = value; installer.picked = true; refresh(); }
   async function saveWifi() {

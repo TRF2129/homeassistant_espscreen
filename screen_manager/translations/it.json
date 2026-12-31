@@ -4542,6 +4542,8 @@
       "done": "Fatto",
       "key_more": "Mostra la chiave API",
       "pick_title": "Quale schermo hai?",
+      "ipad_dashboard": "Dashboard iPad/tablet",
+      "ipad_dashboard_hint": "Crea una dashboard virtuale con dimensioni iPad. Nessuna installazione del firmware.",
       "pick_intro": "Scegli la tua scheda. Cerca per marca, dimensione o ciò che c’è stampato sopra.",
       "search": "Cerca per marca, dimensione o modello",
       "sizes": {
@@ -5274,7 +5276,11 @@
       "not_kept": "Questo browser non ha potuto salvare lo schermo di anteprima: la sua memoria è piena o bloccata.",
       "loading": {
         "failed": "Impossibile avviare l'anteprima"
-      }
+      },
+      "kind": "Tipo di anteprima",
+      "kind_ipad": "Preset display iPad",
+      "kind_board": "Profili scheda ESP32",
+      "ipad_profile": "Preset display iPad"
     },
     "dashboard": {
       "title": "Pannello",

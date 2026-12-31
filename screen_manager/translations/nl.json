@@ -4045,6 +4045,8 @@
       "done": "Klaar",
       "key_more": "Toon de API-sleutel",
       "pick_title": "Welk scherm heb je?",
+      "ipad_dashboard": "iPad-/tabletdashboard",
+      "ipad_dashboard_hint": "Maak een virtueel dashboard op iPad-formaat. Geen firmware-installatie.",
       "pick_intro": "Kies je bord. Zoek op merk, maat of wat erop staat.",
       "search": "Zoek op merk, maat of model",
       "sizes": {
@@ -4777,7 +4779,11 @@
       "not_kept": "Deze browser kon het voorbeeldscherm niet bewaren: de opslag is vol of geblokkeerd.",
       "loading": {
         "failed": "De voorvertoning kon niet starten"
-      }
+      },
+      "kind": "Voorbeeldtype",
+      "kind_ipad": "iPad-schermpresets",
+      "kind_board": "ESP32-bordprofielen",
+      "ipad_profile": "iPad-schermpreset"
     },
     "dashboard": {
       "title": "Dashboard",

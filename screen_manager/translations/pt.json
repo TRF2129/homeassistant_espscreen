@@ -4542,6 +4542,8 @@
       "done": "Concluído",
       "key_more": "Mostrar a chave API",
       "pick_title": "Que ecrã tens?",
+      "ipad_dashboard": "Painel iPad/tablet",
+      "ipad_dashboard_hint": "Crie um painel virtual com tamanho de iPad. Sem instalação de firmware.",
       "pick_intro": "Escolhe a tua placa. Procura por marca, tamanho ou o que tem impresso.",
       "search": "Procurar por marca, tamanho ou modelo",
       "sizes": {
@@ -5274,7 +5276,11 @@
       "not_kept": "Este navegador não conseguiu guardar o ecrã de pré-visualização: o armazenamento está cheio ou bloqueado.",
       "loading": {
         "failed": "Não foi possível iniciar a pré-visualização"
-      }
+      },
+      "kind": "Tipo de pré-visualização",
+      "kind_ipad": "Predefinições de ecrã iPad",
+      "kind_board": "Perfis de placas ESP32",
+      "ipad_profile": "Predefinição de ecrã iPad"
     },
     "dashboard": {
       "title": "Painel",

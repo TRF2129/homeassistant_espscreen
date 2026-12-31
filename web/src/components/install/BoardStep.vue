@@ -59,6 +59,11 @@ const codes = computed(() => [...new Map(shops.value.filter((shop) => shop.code)
     <div v-if="install.unfinished.length" class="ob-unfinished" id="unfinished"><UnfinishedCard v-for="entry in install.unfinished" :key="entry.file" :entry="entry" /></div>
     <h1 id="install-title">{{ t("editor.installer.pick_title") }}</h1>
     <p class="ob-lead">{{ t("editor.installer.flow.pick_lead") }}</p>
+    <button type="button" class="ob-ipad" id="ipad-dashboard" @click="install.tryVirtual">
+      <Icon name="tablet-dashboard" />
+      <span><b>{{ t("editor.installer.ipad_dashboard") }}</b><small>{{ t("editor.installer.ipad_dashboard_hint") }}</small></span>
+      <Icon name="chevron-right" />
+    </button>
     <fieldset class="ob-cards" :style="{ '--cards': all.recommended.length }">
       <legend class="sr-only">{{ t("editor.installer.pick_title") }}</legend>
       <label v-for="family in all.recommended" :key="family[0].key" class="ob-card" :class="{ chosen: isChosen(family) }" @dblclick="pick(family); install.next()">
@@ -114,4 +119,16 @@ const codes = computed(() => [...new Map(shops.value.filter((shop) => shop.code)
     </div>
     <button type="button" class="ob-quiet" id="board-add" @click="install.adding = true">{{ t("editor.installer.own.add") }}</button>
   </section>
+
 </template>
+
+<style scoped>
+.ob-ipad { margin-top: 24px; width: min(100%, 520px); min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+  border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+.ob-ipad:hover { border-color: var(--accent); background: var(--accent-soft); }
+.ob-ipad > .ui-icon { flex: none; font-size: 26px; }
+.ob-ipad > .ui-icon:last-child { margin-left: auto; font-size: 20px; }
+.ob-ipad span { display: grid; gap: 3px; }
+.ob-ipad b { color: var(--ink); font-size: 16px; }
+.ob-ipad small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+</style>

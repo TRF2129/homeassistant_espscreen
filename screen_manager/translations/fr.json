@@ -4542,6 +4542,8 @@
       "done": "Terminé",
       "key_more": "Afficher la clé API",
       "pick_title": "Quel écran as-tu ?",
+      "ipad_dashboard": "Tableau de bord iPad/tablette",
+      "ipad_dashboard_hint": "Créez un tableau de bord virtuel à la taille d’un iPad. Sans installation de firmware.",
       "pick_intro": "Choisis ta carte. Cherche par marque, taille ou ce qui est imprimé dessus.",
       "search": "Chercher par marque, taille ou modèle",
       "sizes": {
@@ -5274,7 +5276,11 @@
       "not_kept": "Ce navigateur n’a pas pu enregistrer l’écran d’aperçu : son stockage est plein ou bloqué.",
       "loading": {
         "failed": "L'aperçu n'a pas pu démarrer"
-      }
+      },
+      "kind": "Type d’aperçu",
+      "kind_ipad": "Préréglages d’écran iPad",
+      "kind_board": "Profils de cartes ESP32",
+      "ipad_profile": "Préréglage d’écran iPad"
     },
     "dashboard": {
       "title": "Tableau de bord",
