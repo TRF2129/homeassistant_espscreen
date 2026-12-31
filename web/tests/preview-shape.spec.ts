@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyLayout } from "../src/model/pages";
-import { customPreview, previewGrids, previewShapeOf, usablePreview } from "../src/model/preview";
+import { customPreview, ipadPreviews, PREVIEW_PIXELS_MAX, PREVIEW_SIDE_MAX, previewGrids, previewShapeOf, usablePreview, validPreviewShape } from "../src/model/preview";
 
 describe("previewShapeOf", () => {
   const shape = { width: 480, height: 480, columns: 2, rows: 3, dpi: 170, look: "standard" };
@@ -19,6 +19,52 @@ describe("previewShapeOf", () => {
     expect(previewShapeOf({ shape: { ...shape, look: "unheard" } })).toBeNull();
     expect(previewShapeOf({ shape: { ...shape, dpi: undefined } })).toBeNull();
     expect(previewShapeOf({ shape: null })).toBeNull();
+  });
+});
+
+describe("iPad display presets", () => {
+  it("includes the first-generation iPad mini at its native resolution in both orientations", () => {
+    const mini = ipadPreviews.filter((profile) => profile.name === "iPad mini 1 (7.9-inch)");
+    expect(mini).toHaveLength(2);
+    expect(mini.map((profile) => profile.shape)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ width: 1024, height: 768, dpi: 165, columns: 4, rows: 6 }),
+      expect.objectContaining({ width: 768, height: 1024, dpi: 165, columns: 3, rows: 8 }),
+    ]));
+  });
+
+  it("offers both orientations of every display class as valid virtual screens", () => {
+    expect(ipadPreviews).toHaveLength(20);
+    expect(new Set(ipadPreviews.map((profile) => profile.name)).size).toBe(10);
+    for (const profile of ipadPreviews) {
+      expect(profile.group).toBe("ipad");
+      expect(profile.orientation).toMatch(/^(landscape|portrait)$/);
+      expect(validPreviewShape(profile.shape), profile.key).toBe(true);
+      expect(previewShapeOf({ shape: profile.shape }), profile.key).toMatchObject({
+        width: profile.shape.width, height: profile.shape.height,
+        columns: profile.shape.columns, rows: profile.shape.rows,
+      });
+      if (profile.orientation === "landscape") expect(profile.shape.width).toBeGreaterThan(profile.shape.height);
+      else expect(profile.shape.height).toBeGreaterThan(profile.shape.width);
+    }
+  });
+
+  it("keeps the newer 11-inch Pro and the 12.9/13-inch Pro resolutions distinct", () => {
+    const at = (name: string) => ipadPreviews.find((profile) => profile.name === name && profile.orientation === "landscape")!.shape;
+    expect(at("iPad Pro 11-inch (2018–2022)")).toMatchObject({ width: 2388, height: 1668 });
+    expect(at("iPad Pro 11-inch (M4 and later)")).toMatchObject({ width: 2420, height: 1668 });
+    expect(at("iPad Pro 12.9-inch and iPad Air 13-inch")).toMatchObject({ width: 2732, height: 2048 });
+    expect(at("iPad Pro 13-inch (M4 and later)")).toMatchObject({ width: 2752, height: 2064 });
+  });
+
+  it("admits the largest iPad Pro canvas but bounds custom drawing buffers", () => {
+    const largest = ipadPreviews.find((profile) => profile.name === "iPad Pro 13-inch (M4 and later)" && profile.orientation === "landscape")!;
+    expect(largest.shape.width).toBe(2752);
+    expect(largest.shape.width).toBeGreaterThan(2560);
+    expect(validPreviewShape(largest.shape)).toBe(true);
+    expect(PREVIEW_SIDE_MAX).toBe(3072);
+    expect(validPreviewShape({ ...customPreview.shape, width: PREVIEW_SIDE_MAX + 1 })).toBe(false);
+    expect(validPreviewShape({ ...customPreview.shape, width: PREVIEW_SIDE_MAX, height: PREVIEW_SIDE_MAX })).toBe(false);
+    expect(PREVIEW_PIXELS_MAX).toBe(6 * 1024 * 1024);
   });
 });
 

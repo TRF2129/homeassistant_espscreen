@@ -20,7 +20,6 @@ const KNOWN: Record<string, { select?: number; list?: number }> = {
   "components/PluginSetup.vue": { select: 2 },
   "components/PluginTray.vue": { select: 1 },
   "components/TileEntityFix.vue": { list: 1 },
-  "components/install/NameStep.vue": { select: 1 },
   "components/plugins/PluginOnScreen.vue": { select: 1 },
 };
 

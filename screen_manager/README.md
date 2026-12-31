@@ -2,19 +2,6 @@
 
 **Touch screens for Home Assistant. A screen for every room, one simple editor.**
 
-## LOOKING FOR FUNDING
-
-I have a day job that pays the bills, and it comes first. Tessera keeps getting bigger, and I simply don't have the time it needs. To keep it alive, I need funding: so I can give it the time it deserves, or hire someone to help. If you can help, [send me an email](mailto:maxgramser@gmail.com?subject=Funding%20for%20Tessera).
-
-Max, maker of Tessera
-
-Thank you! I work on this project with a lot of love, and every bit of support helps. I truly love the Home Assistant community.
-
-If you'd like me to keep building new cards and boards, consider a small monthly contribution. A one-time coffee is just as welcome.
-
-<a href="https://buymeacoffee.com/f5j9jnkmhpv/membership"><img src="https://img.buymeacoffee.com/button-api/?text=Support%20monthly&emoji=&slug=f5j9jnkmhpv&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Support monthly" height="42"></a>
-&nbsp; or <a href="https://buymeacoffee.com/f5j9jnkmhpv">buy me a coffee once</a>
-
 Beautiful touch screens for your home, on affordable hardware, without code. Plug a screen in, follow the wizard and drag
 your lights, music and heating onto it. More than 30 boards work, from 2.8 to 10.1 inch.
 

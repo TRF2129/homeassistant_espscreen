@@ -5261,7 +5261,7 @@
       "name_placeholder": "Anteprima Waveshare 4B",
       "create": "Crea dispositivo virtuale",
       "created": "Dispositivo virtuale \"{name}\" creato.",
-      "invalid_shape": "Scegli un nome, un profilo supportato, una griglia di 1–8 colonne/righe e un’area di 160–2560 pixel.",
+      "invalid_shape": "Scegli un nome, un profilo supportato, una griglia di 1–8 righe/colonne e un’area di disegno entro i limiti dell’anteprima.",
       "canvas": "Anteprima del firmware LVGL",
       "drawing": "Disegno dello schermo…",
       "no_picture": "Ancora nessuna immagine",
@@ -5405,21 +5405,6 @@
       "move": "Sposta",
       "full_editor": "Editor completo",
       "simple_editor": "Vista semplice"
-    },
-    "donate": {
-      "title": "Sostieni Tessera",
-      "body": "Tessera è gratuito e lo resterà. Guido lo sviluppo e la manutenzione, con i contributi della comunità. Il tuo sostegno mi dà più tempo per sviluppare, rivedere e testare i miglioramenti. Un contributo mensile o un caffè una tantum sono benvenuti.",
-      "monthly": "Sostieni ogni mese",
-      "once": "oppure offrimi un caffè una volta",
-      "later": "Forse più tardi",
-      "donated": "Ho già donato",
-      "thanks": "Grazie! Questo messaggio non tornerà più."
-    },
-    "funding": {
-      "title": "In cerca di finanziamenti",
-      "body": "Ho un lavoro che paga le bollette, e viene prima di tutto. Tessera continua a crescere e semplicemente non ho il tempo che richiede. Per tenerlo in vita mi servono finanziamenti: per dedicargli il tempo che merita o assumere qualcuno che aiuti. Se puoi aiutare, scrivimi un'email.",
-      "mail": "Scrivimi",
-      "later": "Non ora"
     },
     "build": {
       "plugins": "Compila con i suoi plugin",

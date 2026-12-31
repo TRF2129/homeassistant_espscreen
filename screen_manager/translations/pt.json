@@ -5261,7 +5261,7 @@
       "name_placeholder": "Pré-visualização Waveshare 4B",
       "create": "Criar dispositivo virtual",
       "created": "Dispositivo virtual \"{name}\" criado.",
-      "invalid_shape": "Escolha um nome, um perfil suportado, uma grelha de 1–8 colunas/linhas e uma área de 160–2560 píxeis.",
+      "invalid_shape": "Escolha um nome, um perfil suportado, uma grelha de 1–8 linhas/colunas e uma área de desenho dentro dos limites da pré-visualização.",
       "canvas": "Pré-visualização do firmware LVGL",
       "drawing": "A desenhar o ecrã…",
       "no_picture": "Ainda sem imagem",
@@ -5405,21 +5405,6 @@
       "move": "Mover",
       "full_editor": "Editor completo",
       "simple_editor": "Vista simples"
-    },
-    "donate": {
-      "title": "Apoia o Tessera",
-      "body": "O Tessera é gratuito e vai continuar a ser. Lidero o desenvolvimento e a manutenção, com contributos da comunidade. O teu apoio dá-me mais tempo para desenvolver, rever e testar melhorias. Um contributo mensal ou um café ocasional são bem-vindos.",
-      "monthly": "Apoiar todos os meses",
-      "once": "ou paga-me um café uma vez",
-      "later": "Talvez mais tarde",
-      "donated": "Já fiz um donativo",
-      "thanks": "Obrigado! Esta mensagem não volta a aparecer."
-    },
-    "funding": {
-      "title": "À procura de financiamento",
-      "body": "Tenho um emprego que paga as contas, e ele vem primeiro. O Tessera continua a crescer e simplesmente não tenho o tempo de que ele precisa. Para o manter vivo, preciso de financiamento: para lhe dar o tempo que merece ou contratar alguém para ajudar. Se puder ajudar, envie-me um e-mail.",
-      "mail": "Enviar e-mail",
-      "later": "Agora não"
     },
     "build": {
       "plugins": "A compilar com os seus plugins",

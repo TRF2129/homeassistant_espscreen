@@ -5261,7 +5261,7 @@
       "name_placeholder": "Podgląd Waveshare 4B",
       "create": "Utwórz urządzenie wirtualne",
       "created": "Utworzono urządzenie wirtualne \"{name}\".",
-      "invalid_shape": "Wybierz nazwę, obsługiwany profil, siatkę 1–8 kolumn/wierszy i obszar 160–2560 pikseli.",
+      "invalid_shape": "Wybierz nazwę, obsługiwany profil, siatkę 1–8 wierszy/kolumn i obszar roboczy w granicach podglądu.",
       "canvas": "Podgląd firmware LVGL",
       "drawing": "Rysowanie ekranu…",
       "no_picture": "Jeszcze bez obrazu",
@@ -5405,21 +5405,6 @@
       "move": "Przenieś",
       "full_editor": "Pełny edytor",
       "simple_editor": "Prosty widok"
-    },
-    "donate": {
-      "title": "Wesprzyj Tesserę",
-      "body": "Tessera jest darmowa i taka pozostanie. Kieruję rozwojem i utrzymaniem projektu, przy wsparciu społeczności. Twoja pomoc daje mi więcej czasu na rozwijanie, przeglądanie i testowanie zmian. Mile widziana jest zarówno comiesięczna wpłata, jak i jednorazowa kawa.",
-      "monthly": "Wspieraj co miesiąc",
-      "once": "albo postaw mi kawę jednorazowo",
-      "later": "Może później",
-      "donated": "Już wpłaciłem",
-      "thanks": "Dziękuję! Ta wiadomość już nie wróci."
-    },
-    "funding": {
-      "title": "Szukam finansowania",
-      "body": "Mam pracę, która opłaca rachunki, i ona jest na pierwszym miejscu. Tessera wciąż rośnie, a ja po prostu nie mam tyle czasu, ile potrzebuje. Żeby projekt przetrwał, potrzebuję finansowania: żeby poświęcić mu tyle czasu, na ile zasługuje, albo zatrudnić kogoś do pomocy. Jeśli możesz pomóc, napisz do mnie e-mail.",
-      "mail": "Napisz do mnie",
-      "later": "Nie teraz"
     },
     "build": {
       "plugins": "Kompiluje z wtyczkami",

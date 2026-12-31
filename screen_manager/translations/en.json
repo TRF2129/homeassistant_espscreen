@@ -4753,8 +4753,8 @@
       "held": "Nothing at home changed. Switch on \"Taps control devices\" to do it for real.",
       "virtual": "Virtual preview",
       "intro": "Design a screen using Home Assistant entities without pairing hardware. Previews are saved in this browser.",
-      "profile": "Board / profile",
-      "design_only": "Preview profile only. This does not add physical firmware support for this board.",
+      "profile": "Display / board profile",
+      "design_only": "Virtual display only. This does not add physical firmware support or pair an iPad as hardware.",
       "override": "Override resolution or grid",
       "width": "Width (pixels)",
       "height": "Height (pixels)",
@@ -4764,7 +4764,7 @@
       "name_placeholder": "Waveshare 4B preview",
       "create": "Create virtual device",
       "created": "Virtual device \"{name}\" created.",
-      "invalid_shape": "Choose a name, a supported profile, a 1–8 column/row grid and a 160–2560 pixel canvas.",
+      "invalid_shape": "Choose a name, a supported profile, a 1–8 column/row grid and a canvas within the preview size limits.",
       "canvas": "LVGL firmware preview",
       "drawing": "Drawing your screen…",
       "no_picture": "No picture yet",
@@ -4908,21 +4908,6 @@
       "move": "Move",
       "full_editor": "Full editor",
       "simple_editor": "Simple view"
-    },
-    "donate": {
-      "title": "Support Tessera",
-      "body": "Tessera is free and stays free. I lead development and maintenance, with contributions from the community. Your support gives me more time to build, review and test improvements. A monthly contribution or a one-time coffee is welcome.",
-      "monthly": "Support monthly",
-      "once": "or buy me a coffee once",
-      "later": "Maybe later",
-      "donated": "I already donated",
-      "thanks": "Thank you! This won't ask again."
-    },
-    "funding": {
-      "title": "Looking for funding",
-      "body": "I have a day job that pays the bills, and it comes first. Tessera keeps getting bigger, and I simply don't have the time it needs. To keep it alive, I need funding: so I can give it the time it deserves, or hire someone to help. If you can help, send me an email.",
-      "mail": "Email me",
-      "later": "Not now"
     },
     "plugins": {
       "title": "Plugins",

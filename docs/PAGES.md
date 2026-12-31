@@ -60,6 +60,8 @@ keys stand back after six seconds without a touch, and a browser with the Screen
 page is in sight. There is no second drawing of a card: the same `FirmwarePreview` and `useWalk` as Preview draw and
 answer the finger.
 
+New screen's **Virtual preview** offers iPad display classes in landscape and portrait, including the first-generation iPad mini at 1024 × 768. These are browser-local design canvases with a resolution and starting grid, not physical board support or a way to pair an iPad as a Tessera screen. **Override resolution or grid** can adjust the preset before creating it. The largest presets raise the canvas side limit to 3072 pixels, with at most 6 Mi pixels so the drawing buffers stay bounded (`model/preview.ts`, `install/NameStep.vue`).
+
 The dashboard reads the screen's saved `page_document` and its `sourceGrid`, never the editor's draft. Opening it does
 not select the screen or discard unsaved work. A tap, hold and swipe work as on the glass. **Taps control devices** is
 off on every visit, and the dashboard asks before turning it on. The choice is not kept in the browser, so a kept

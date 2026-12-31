@@ -5261,7 +5261,7 @@
       "name_placeholder": "Aperçu Waveshare 4B",
       "create": "Créer un appareil virtuel",
       "created": "Appareil virtuel \"{name}\" créé.",
-      "invalid_shape": "Choisissez un nom, un profil compatible, une grille de 1–8 colonnes/lignes et une surface de 160–2560 pixels.",
+      "invalid_shape": "Choisissez un nom, un profil pris en charge, une grille de 1 à 8 lignes/colonnes et un canevas dans les limites de l’aperçu.",
       "canvas": "Aperçu du firmware LVGL",
       "drawing": "Dessin de votre écran…",
       "no_picture": "Pas encore d'image",
@@ -5405,21 +5405,6 @@
       "move": "Déplacer",
       "full_editor": "Éditeur complet",
       "simple_editor": "Vue simple"
-    },
-    "donate": {
-      "title": "Soutenir Tessera",
-      "body": "Tessera est gratuit et le restera. Je dirige le développement et la maintenance, avec les contributions de la communauté. Votre soutien me donne plus de temps pour développer, relire et tester les améliorations. Une contribution mensuelle ou un café ponctuel sont les bienvenus.",
-      "monthly": "Soutenir chaque mois",
-      "once": "ou m'offrir un café une fois",
-      "later": "Plus tard",
-      "donated": "J'ai déjà fait un don",
-      "thanks": "Merci ! Ce message ne reviendra plus."
-    },
-    "funding": {
-      "title": "À la recherche de financement",
-      "body": "J'ai un emploi qui paie les factures, et il passe en premier. Tessera ne cesse de grandir, et je n'ai tout simplement pas le temps qu'il demande. Pour le garder en vie, j'ai besoin de financement : pour lui consacrer le temps qu'il mérite, ou embaucher quelqu'un pour m'aider. Si vous pouvez aider, envoyez-moi un e-mail.",
-      "mail": "M'écrire",
-      "later": "Pas maintenant"
     },
     "build": {
       "plugins": "Compilation avec ses plugins",

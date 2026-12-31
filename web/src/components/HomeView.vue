@@ -2,7 +2,7 @@
 // The add-on's home (app 0.4.0): every screen of the house with its home page as it stands on the glass right now, the
 // page shown when no screen is chosen and where the logo leads. A click on a screen opens it in the editor. A screen is
 // drawn by its own firmware only (ScreenPicture): there is no drawing of the editor's own beside it.
-import { computed, reactive, useTemplateRef } from "vue";
+import { computed, reactive } from "vue";
 import { t } from "../i18n";
 import { hasHomePage } from "../model/overview";
 import { linkTrouble } from "../model/screen-link";
@@ -13,8 +13,6 @@ import UiMenuSeparator from "./ui/UiMenuSeparator.vue";
 import { glassOf } from "../composables/useScreenGlass";
 import type { Screen } from "../types";
 import ScreenPicture from "./ScreenPicture.vue";
-import DonateCard from "./DonateCard.vue";
-import FundingCard from "./FundingCard.vue";
 import LinkMark from "./LinkMark.vue";
 import Icon from "./ui/Icon.vue";
 import ProgressRing from "./ui/ProgressRing.vue";
@@ -28,8 +26,6 @@ import { useSessionStore } from "../stores/session";
 import { useInventoryStore } from "../stores/inventory";
 
 const ui = useUiStore();
-// The funding request first; the support card waits until it is put away.
-const funding = useTemplateRef<InstanceType<typeof FundingCard>>("funding");
 const scr = useScreenStore();
 const session = useSessionStore();
 const inv = useInventoryStore();
@@ -109,8 +105,6 @@ const place = screenPlace;
       </div>
       <button type="button" class="home-new" @click="ui.go('#new-screen')"><Icon name="plus" class="home-plus" />{{ t("editor.nav.new_screen") }}</button>
     </div>
-    <FundingCard ref="funding" />
-    <DonateCard v-if="funding && !funding.open" />
   </section>
 </template>
 

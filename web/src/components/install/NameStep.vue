@@ -7,15 +7,21 @@
 // show what it does (GridSettings.vue). A preview screen asks its name and its glass here instead.
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { boardTitle } from "../../model/boards";
-import { customPreview } from "../../model/preview";
+import { PREVIEW_SIDE_MAX } from "../../model/preview";
 import { injectInstaller } from "../../composables/useInstaller";
 import { t } from "../../i18n";
 import DeviceArt from "../DeviceArt.vue";
 import Icon from "../ui/Icon.vue";
 import UiPicker from "../ui/UiPicker.vue";
+import UiSelect from "../ui/UiSelect.vue";
 import UnfinishedCard from "./UnfinishedCard.vue";
 
 const install = injectInstaller();
+// iPad display classes first, then the physical boards. A preset fills the resolution and grid; Override still lets
+// someone change either before creating the browser-local virtual screen.
+const profileChoices = computed(() => install.previews.map((profile) => [profile.key,
+  (profile.group === "ipad" ? "iPad · " : "") + profile.name + " · " + profile.shape.width + " × " + profile.shape.height +
+  " · " + t(`editor.installer.orientation_${profile.orientation}`)] as [string, string]));
 // The room it has stands first, so an Enter on the list as it opens changes nothing; "No room" is the last line.
 const NONE = "\0none";
 const roomItems = computed(() => {
@@ -94,19 +100,15 @@ watch(() => install.unfinishedHere?.file, async (file) => { if (file) { await ne
         </div>
         <div class="field">
           <label class="f-label" for="virtual-profile">{{ t("editor.preview.profile") }}</label>
-          <select id="virtual-profile" v-model="install.previewForm.profile">
-            <option v-for="profile in install.previews" :key="profile.key" :value="profile.key">
-              {{ profile.name }} · {{ profile.shape.width }} × {{ profile.shape.height }} · {{ t(`editor.installer.orientation_${profile.orientation}`) }}
-            </option>
-          </select>
-          <small v-if="install.previewForm.profile === customPreview.key">{{ t("editor.preview.design_only") }}</small>
+          <UiSelect id="virtual-profile" v-model="install.previewForm.profile" :options="profileChoices" />
+          <small>{{ t("editor.preview.design_only") }}</small>
         </div>
         <details class="advanced">
           <summary>{{ t("editor.preview.override") }}</summary>
           <div v-for="axis in (['width', 'height', 'columns', 'rows'] as const)" :key="axis" class="field">
             <label class="f-label" :for="`virtual-${axis}`">{{ t(`editor.preview.${axis}`) }}</label>
             <input :id="`virtual-${axis}`" type="number" v-model.number="install.previewForm[axis]" required step="1"
-              :min="axis === 'width' || axis === 'height' ? 160 : 1" :max="axis === 'width' || axis === 'height' ? 2560 : 8" />
+              :min="axis === 'width' || axis === 'height' ? 160 : 1" :max="axis === 'width' || axis === 'height' ? PREVIEW_SIDE_MAX : 8" />
           </div>
         </details>
       </div>

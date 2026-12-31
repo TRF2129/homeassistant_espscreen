@@ -5,7 +5,7 @@ import { ref } from "vue";
 import { areaCalled, areaNames, arrivalOf, ARRIVE_MS, bestGrid, boardFamilies, boardOrientations, boardsMatching, familyLead, familyOf, familyStatus, familyTiers,
   firstCable, installStages, nameClash, portLabel, portName, profileRequest, prebuiltPath, roomOf, screenPorts, sizeOfInch, type BoardRow, type InstallForm } from "../src/model/installer";
 import { elapsedText, followDetail, journey, type Follow, type Progress } from "../src/model/install-progress";
-import { previewProfiles, validPreviewShape } from "../src/model/preview";
+import { ipadPreviews, previewProfiles, validPreviewShape } from "../src/model/preview";
 import { useArrival } from "../src/composables/useArrival";
 import { useInventoryStore } from "../src/stores/inventory";
 import { inScope } from "./helpers/with-setup";
@@ -203,6 +203,15 @@ describe("the bar while the software is made", () => {
   });
 });
 
+describe("iPad previews in New screen", () => {
+  it("lists the display presets before physical boards and the custom canvas", () => {
+    const profiles = previewProfiles({});
+    expect(profiles.slice(0, ipadPreviews.length)).toEqual(ipadPreviews);
+    expect(profiles.at(-1)?.key).toBe("virtual720");
+    expect(profiles.every((profile) => validPreviewShape(profile.shape))).toBe(true);
+  });
+});
+
 describe("a board someone added", () => {
   const own = { key: "own-x", maker: "Someone", version: "0.1", link: null, source: "file" as const, works: [], does_not_work: [], not_tested: ["Everything"] };
   it("stands after Tessera's, also one of the same name and size", () => {
@@ -213,7 +222,8 @@ describe("a board someone added", () => {
   });
   it("is drawn with the letters nearest to its own density", () => {
     const profiles = previewProfiles({ "own-x": { ...board("own-x", { dpi: 173, look: "standard" }), own } });
-    expect(profiles[0].shape.dpi).not.toBe(173);
-    expect(validPreviewShape(profiles[0].shape)).toBe(true);
+    const added = profiles.find((profile) => profile.board === "own-x")!;
+    expect(added.shape.dpi).not.toBe(173);
+    expect(validPreviewShape(added.shape)).toBe(true);
   });
 });

@@ -4764,7 +4764,7 @@
       "name_placeholder": "Waveshare 4B-voorbeeld",
       "create": "Virtueel apparaat maken",
       "created": "Virtueel apparaat \"{name}\" gemaakt.",
-      "invalid_shape": "Kies een naam, een ondersteund profiel, een raster van 1–8 kolommen/rijen en een canvas van 160–2560 pixels.",
+      "invalid_shape": "Kies een naam, een ondersteund profiel, een raster van 1–8 rijen/kolommen en een canvas binnen de limieten van het voorbeeld.",
       "canvas": "LVGL-firmwarevoorbeeld",
       "drawing": "Je scherm wordt getekend…",
       "no_picture": "Nog geen beeld",
@@ -4908,21 +4908,6 @@
       "move": "Verplaatsen",
       "full_editor": "Volledige editor",
       "simple_editor": "Eenvoudige weergave"
-    },
-    "donate": {
-      "title": "Steun Tessera",
-      "body": "Tessera is gratis en blijft gratis. Ik leid de ontwikkeling en het onderhoud, met bijdragen uit de community. Jouw steun geeft me meer tijd om verbeteringen te bouwen, te beoordelen en te testen. Een maandelijkse bijdrage of een eenmalige koffie is welkom.",
-      "monthly": "Steun maandelijks",
-      "once": "of trakteer één keer op koffie",
-      "later": "Misschien later",
-      "donated": "Ik heb al gedoneerd",
-      "thanks": "Dank je wel! Dit komt niet meer terug."
-    },
-    "funding": {
-      "title": "Op zoek naar funding",
-      "body": "Ik heb een baan die de rekeningen betaalt, en die gaat voor. Tessera wordt steeds groter, en ik heb simpelweg niet de tijd die het nodig heeft. Om het in leven te houden heb ik funding nodig: zodat ik er de tijd aan kan geven die het verdient, of iemand kan inhuren om te helpen. Kun je helpen? Stuur me een mail.",
-      "mail": "Mail me",
-      "later": "Niet nu"
     },
     "plugins": {
       "title": "Plugins",
