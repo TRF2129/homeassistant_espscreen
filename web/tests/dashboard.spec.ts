@@ -90,23 +90,43 @@ describe("the dashboard", () => {
     expect(preview(wrapper).props("walk")).toEqual({ control: true });
   });
 
-  it("enters full screen on an iPad dashboard and hides the labels while keeping the controls available", async () => {
+  it("enters full screen on an iPad dashboard, enables device control, and reveals the controls on a double tap", async () => {
     home([screen({ id: "virtual.ipad", name: "iPad", virtual: true })]);
     await useUiStore().openDashboard("virtual.ipad");
     const wrapper = mount(DashboardView);
     await flushPromises();
+    expect(preview(wrapper).props("walk")).toEqual({ control: false });
     await wrapper.find("#dashboard-fullscreen").trigger("click");
     await flushPromises();
     expect(wrapper.find(".dashboard").classes()).toContain("fullscreen");
+    expect(preview(wrapper).props("walk")).toEqual({ control: true });
     expect(wrapper.find(".dashboard-name").exists()).toBe(false);
     expect(wrapper.find(".look-only").exists()).toBe(false);
     expect(wrapper.find(".dashboard-conn").exists()).toBe(false);
+    expect(wrapper.find(".dashboard-head").exists()).toBe(false);
+    // One tap on the glass still goes to the screen; a double tap opens the control menu.
+    await wrapper.find(".dashboard-glass").trigger("click");
+    expect(wrapper.find(".dashboard-head").exists()).toBe(false);
+    await wrapper.find(".dashboard-glass").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".dashboard-head").exists()).toBe(true);
     expect(wrapper.find("#dashboard-fullscreen").attributes("aria-pressed")).toBe("true");
-    expect(wrapper.find("#dashboard-control").exists()).toBe(true);
+    expect(wrapper.find("#dashboard-control").attributes("aria-pressed")).toBe("true");
+    // A single tap on the glass hides the menu again.
+    await wrapper.find(".dashboard-glass").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".dashboard-head").exists()).toBe(false);
+    // A double tap brings it back; its full-screen key leaves full screen and restores the normal header.
+    await wrapper.find(".dashboard-glass").trigger("click");
+    await wrapper.find(".dashboard-glass").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".dashboard-head").exists()).toBe(true);
     await wrapper.find("#dashboard-fullscreen").trigger("click");
     await flushPromises();
     expect(wrapper.find(".dashboard").classes()).not.toContain("fullscreen");
     expect(wrapper.find(".dashboard-name").exists()).toBe(true);
+    expect(wrapper.find(".dashboard-head").exists()).toBe(true);
+    expect(preview(wrapper).props("walk")).toEqual({ control: true });
   });
 
   it("starts read-only and asks before taps control devices, without keeping that choice", async () => {

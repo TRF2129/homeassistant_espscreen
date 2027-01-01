@@ -68,11 +68,12 @@ The editor's **Dashboards** page (`#/dashboards`, `DashboardLauncher.vue`) lists
 
 For a bookmark or an iPad Home Screen icon that opens dashboards without Home Assistant's interface, use the add-on's `/dashboards/` address under its normal ingress path. `routes/page.py` serves `dashboards.html`, whose small `standalone-dashboards.ts` entry reads only `api/inventory?light=1` and renders large links to `../#/dashboard/<id>`. It does not import Vue, the editor router, Pinia, the editor sidebar, builds, plugins or settings. The normal add-on `/` address still serves the editor. Both pages remain behind Home Assistant ingress sign-in; their links contain no password or access token and are not public. A failed inventory load says so and offers Retry.
 
-Virtual browser dashboards fill the available screen while preserving the glass's aspect ratio and safe-area insets, and keep the same floating header and explicit device-control confirmation as physical dashboards. An iPad dashboard also has a **Full screen** key: full screen uses the browser's Fullscreen API where available and otherwise the same full-page mode, hides the connection bar and the screen's name and "Virtual preview / Look only" labels, and keeps the floating controls including the same key to exit. These are still browser-rendered design canvases, not native iPad applications or paired hardware.
+Virtual browser dashboards fill the available screen while preserving the glass's aspect ratio and safe-area insets, and keep the same floating header and explicit device-control confirmation as physical dashboards. An iPad dashboard also has a **Full screen** key: full screen uses the browser's Fullscreen API where available and otherwise the same full-page mode, enables **Taps control devices** automatically, hides the connection bar, the screen's name and "Virtual preview / Look only" labels, and hides the floating controls until a double tap on the glass brings the menu back; the menu includes the key to exit. These are still browser-rendered design canvases, not native iPad applications or paired hardware.
 
 The dashboard reads the screen's saved `page_document` and its `sourceGrid`, never the editor's draft. Opening it does
 not select the screen or discard unsaved work. A tap, hold and swipe work as on the glass. **Taps control devices** is
-off on every visit, and the dashboard asks before turning it on. The choice is not kept in the browser, so a kept
+off on every visit, and the dashboard asks before turning it on, except that entering full screen enables it for that
+visit as described above. The choice is not kept in the browser, so a kept
 address cannot inherit permission to control a home. While it is off, tile windows and page navigation still work, but
 nothing at home changes. A browser without WebAssembly gets a message and a way back, not the app's picture drawer:
 app-side drawing has no interactive walk.

@@ -233,6 +233,11 @@ export const useInventoryStore = defineStore("inventory", () => {
   // offline. A live message never cancels a full load of the catalogue: the full answer still lands, keeping the live
   // screens it overlapped.
   let requestSeq = 0, answerMark = 0, pendingFull: number | undefined;
+  function retryFullSoon() {
+    if (pendingFull !== undefined) return;
+    pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);
+  }
+  function stopFullRetry() { if (pendingFull !== undefined) { clearTimeout(pendingFull); pendingFull = undefined; } }
   async function refresh(full = true) {
     const asked = ++requestSeq, before = answerMark;
     try {
@@ -241,9 +246,7 @@ export const useInventoryStore = defineStore("inventory", () => {
       // catalogue: the full answer still lands, keeping the live screens it overlapped. A light answer is dropped if
       // anything newer arrived while it was on its way (it carries no catalogue).
       if (asked !== requestSeq) {
-        if (full && !loaded.value && !pendingFull) {
-          pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);
-        }
+        if (full && !loaded.value) retryFullSoon();
         return;
       }
       if (!full && before !== answerMark) return;
@@ -256,14 +259,13 @@ export const useInventoryStore = defineStore("inventory", () => {
       answerMark++;
       if (full) {
         loaded.value = true;
+        stopFullRetry();
         migrateInBackground();
       }
       arrived();
     } catch {
       if (asked === requestSeq && before === answerMark) reachable.value = false;
-      if (full && !loaded.value && !pendingFull) {
-        pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);
-      }
+      if (full && !loaded.value) retryFullSoon();
     }
   }
   function applyLive(data: Partial<Inventory>) {
@@ -369,13 +371,14 @@ export const useInventoryStore = defineStore("inventory", () => {
       onScopeDispose(() => {
         following = false;
         clearTimeout(pollTimer);
+        stopFullRetry();
         silence();
       });
     });
     running = () => { running = null; scope.stop(); };
     return running;
   }
-  onScopeDispose(() => running?.());
+  onScopeDispose(() => { stopFullRetry(); running?.(); });
 
   // ---- The Tessera skill for Claude Code in Home Assistant (Settings), which the add-on writes ----
   async function installClaudeSkill() {
