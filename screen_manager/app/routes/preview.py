@@ -17,6 +17,7 @@ import page_delivery
 import page_service
 import preview_events
 import preview_images
+from preview_limits import valid_canvas
 import preview_questions
 import screen_saver
 import text_tile
@@ -113,7 +114,10 @@ class Preview(Controller):
 
     async def packets(self, data):
         """The device's normal packets, for an unsaved layout. No device registration or HA actions."""
+        shape = data.get('shape') if isinstance(data, dict) else None
         grid = self.grid_asked(data)
+        if not isinstance(shape, dict) or not valid_canvas(shape.get('width'), shape.get('height')):
+            raise ValueError('Invalid preview shape.')
         try:
             layout = validate_document(data.get('layout'), grid)
         except ValueError:
@@ -139,11 +143,15 @@ class Preview(Controller):
         shown = await self.show_examples(data.get('examples'), tiles, values, grid_of_record(record), features)
         bars = self.bars(layout, features, data.get('bar_examples'))
         sections = core.sections_drawn(features)
+        owner = str(data.get('screen') or '')
+        runs = data.get('plugins') if isinstance(data.get('plugins'), dict) else {}
+        context = {'screen': owner, 'shape': data['shape'],
+                   'plugins': {'screen': str(runs.get('screen') or ''), 'ids': runs.get('ids') or []}}
         begin, initial_tiles, initial_bars, states = page_delivery.prepare(
             '', record, self.manager.page_region(), values, bars, (), sections,
-            page_service.section_sums(self.manager, layout) if sections else None)
-        revision = page_delivery.configuration(record, self.manager.page_region())
-        own, follows = await self.plugin_values(data.get('plugins'), revision, record, tiles, shown)
+            page_service.section_sums(self.manager, layout) if sections else None, preview=context)
+        revision = page_delivery.configuration(record, self.manager.page_region(), preview=context)
+        own, follows = await self.plugin_values(data.get('plugins'), revision, record, tiles, shown, owner, context)
         return {'revision': revision, 'follows': sorted(follows),
                 'configuration': [begin, *initial_bars, *initial_tiles, {'op': 'commit'}],
                 'values': [*own, *states, *[page_delivery.page_message(page, index, items, initial=False)
@@ -203,14 +211,14 @@ class Preview(Controller):
         return [self.manager.header_message({'header': {'items': bar_items(page)}}, features, examples=examples)['items']
                 for page in layout['pages']]
 
-    async def plugin_values(self, asked, revision, record, tiles, shown):
+    async def plugin_values(self, asked, revision, record, tiles, shown, owner="", context=None):
         """(messages, what they follow) of the plugins whose own code this preview runs, and for which screen ({screen, abi,
         ids}). Their own entities get that screen's values (plugin_reads.py), their pictures follow what that screen's
         plugin may show, and the editor follows what those values come from. The layout is kept for what the preview asks
         next (preview_questions.py)."""
         runs = asked if core.plugins_enabled() and isinstance(asked, dict) else {}
         screen = str(runs.get('screen') or '')
-        self.manager.keep_preview(revision, tiles, screen, record)
+        self.manager.keep_preview(revision, tiles, screen, record, owner, context)
         if not isinstance(runs.get('ids'), list):
             return [], ()
         return await self.manager.plugins.preview_values(screen, runs['ids'], runs.get('abi'), shown)

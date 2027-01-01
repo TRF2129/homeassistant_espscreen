@@ -1,6 +1,13 @@
 #pragma once
 #include "generated/image/bmp_decoder.h"
 
+#ifndef PREVIEW_MAX_SIDE
+#define PREVIEW_MAX_SIDE 3072
+#endif
+#ifndef PREVIEW_MAX_PIXELS
+#define PREVIEW_MAX_PIXELS 6291456
+#endif
+
 namespace preview_images {
 constexpr size_t MAX_BYTES = 20u * 1024 * 1024;
 inline unsigned next_id = 0;
@@ -19,11 +26,12 @@ struct Download {
     const auto u32 = [&](size_t p) { return esphome::encode_uint32(bytes[p+3], bytes[p+2], bytes[p+1], bytes[p]); };
     const auto w = u32(18), h = u32(22), offset = u32(10), dib = u32(14);
     const auto bpp = esphome::encode_uint16(bytes[29], bytes[28]);
-    if (!w || !h || w > 2560 || h > 2560 || dib != 40 || u32(30) != 0 || (bpp != 8 && bpp != 24)) return false;
+    if (!w || !h || w > PREVIEW_MAX_SIDE || h > PREVIEW_MAX_SIDE || size_t(w) * size_t(h) > PREVIEW_MAX_PIXELS ||
+        dib != 40 || u32(30) != 0 || (bpp != 8 && bpp != 24)) return false;
     const size_t stride = ((size_t(w) * bpp + 31) / 32) * 4;
     const auto colors = u32(46) ? u32(46) : 256;
     if (offset < 54 || (bpp == 8 && (colors > 256 || offset < 54 + colors * 4)) ||
-        offset + stride * h != bytes.size()) return false;
+        offset > bytes.size() || stride * h != bytes.size() - offset) return false;
     esphome::runtime_image::BmpDecoder decoder(&image);
     decoder.prepare(bytes.size());
     // Since ESPHome 2026.11 a call of the decoder works at most DECODE_TIME_LIMIT_MS and takes the rest at the next.

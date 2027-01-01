@@ -4754,7 +4754,7 @@
       "action_error": "Home Assistant command failed: {message}",
       "held": "Nothing at home changed. Switch on \"Taps control devices\" to do it for real.",
       "virtual": "Virtual preview",
-      "intro": "Design a screen using Home Assistant entities without pairing hardware. Previews are saved in this browser.",
+      "intro": "Design a screen using Home Assistant entities without pairing hardware. The add-on shares previews with every connected browser.",
       "profile": "Display / board profile",
       "design_only": "Virtual display only. This does not add physical firmware support or pair an iPad as hardware.",
       "override": "Override resolution or grid",
@@ -4772,9 +4772,9 @@
       "no_picture": "No picture yet",
       "packet_error": "Firmware rejected a preview packet: {message}",
       "stopped": "Firmware preview stopped: {message}",
-      "remove": "The preview and its saved layout in this browser.",
+      "remove": "The shared preview and its saved layout on the add-on.",
       "save": "Save preview",
-      "saved": "Saved in this browser",
+      "saved": "Saved on the add-on",
       "skipped": "Preview screen {names} could not be loaded and was left out.",
       "not_kept": "This browser couldn't store the preview screen: its storage is full or blocked.",
       "loading": {
@@ -4783,7 +4783,8 @@
       "kind": "Preview type",
       "kind_ipad": "iPad display presets",
       "kind_board": "ESP32 board profiles",
-      "ipad_profile": "iPad display preset"
+      "ipad_profile": "iPad display preset",
+      "shared": "Saved on the add-on and shared with every connected browser. This is a virtual display, not paired hardware."
     },
     "dashboard": {
       "title": "Dashboard",

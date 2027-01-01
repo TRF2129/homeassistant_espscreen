@@ -118,6 +118,7 @@ watch(() => install.unfinishedHere?.file, async (file) => { if (file) { await ne
           <label class="f-label" for="virtual-profile">{{ t(ipadSelected ? "editor.preview.ipad_profile" : "editor.preview.profile") }}</label>
           <UiSelect id="virtual-profile" v-model="install.previewForm.profile" :options="ipadSelected ? ipadChoices : profileChoices" />
           <small>{{ t("editor.preview.design_only") }}</small>
+          <small v-if="ipadSelected" class="browser-only-note">{{ t("editor.preview.shared") }}</small>
         </div>
         <details class="advanced">
           <summary>{{ t("editor.preview.override") }}</summary>

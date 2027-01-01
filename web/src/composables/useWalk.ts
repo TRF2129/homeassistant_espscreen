@@ -27,7 +27,7 @@ type Host = {
   title: () => string;
   time: () => void;
   // What the app is asked with, and what it told, for the firmware.
-  question: () => { shape: Record<string, unknown>; revision: string };
+  question: () => { shape: Record<string, unknown>; revision: string; screen?: string };
   tell: (message: Record<string, unknown>, revision: string) => void;
   // The states as they are, also those the firmware was told before: a tap that did nothing leaves nothing behind.
   again: (all: boolean) => void;
@@ -64,10 +64,13 @@ export function useWalk(host: Host) {
   // ---- What a tap asks or does, one after another ----
   let turn: Promise<void> = Promise.resolve();
   function tapped(request: Record<string, unknown>) {
-    turn = turn.then(() => answer(request)).catch(() => {});
+    // Permission belongs to the moment of the tap, not to whenever an earlier request happens to finish.
+    const control = host.walk()?.control === true;
+    turn = turn.then(() => answer(request, control)).catch(() => {});
   }
-  async function answer(request: Record<string, unknown>) {
-    const asked = host.question(), control = host.walk()?.control === true;
+  async function answer(request: Record<string, unknown>, control: boolean) {
+    if (gone) return;
+    const asked = host.question();
     let done = false, why = "", messages: Record<string, unknown>[] = [];
     try {
       const told = await send<{ done: boolean; messages: Record<string, unknown>[] }>("firmware-preview/tap", "POST", { ...asked, control, request });

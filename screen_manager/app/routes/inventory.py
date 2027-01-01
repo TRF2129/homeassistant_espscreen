@@ -16,6 +16,7 @@ from core import (alert_reference, backgrounds, BUILTIN, builtin_name, controls_
 from i18n import shown, t
 from routes.editor import Controller
 from routes.screen_view import ScreenView, status_text
+from virtual_views import editor_screens
 
 
 class Inventory(Controller):
@@ -29,19 +30,22 @@ class Inventory(Controller):
     def changing(self, screens=None):
         """Screens and update status: everything that changes while the page is open."""
         if screens is None:
-            screens = self.manager.screens()
+            screens = editor_screens(self.manager, self.manager.screens())
         view = ScreenView(self.manager, self.editor.features['plugins'])
-        for screen in screens:
+        # Virtual screens already have their complete editor view. Physical enrichment must not overwrite their shape,
+        # read the physical layout store, or attach firmware profiles, delivery state and hardware settings to them.
+        physical = [screen for screen in screens if not screen.get('virtual')]
+        for screen in physical:
             view.fill(screen)
         profiles = view.profiles
         return {'csrf': self.editor.csrf, 'connected': self.manager.ha.online, 'screens': screens,
                 'editor_features': self.editor.features,
-                'pending': self.manager.pending_profiles(screens, profiles),
-                'updates': self.manager.updates.summary(screens, profiles),
+                'pending': self.manager.pending_profiles(physical, profiles),
+                'updates': self.manager.updates.summary(physical, profiles),
                 # The app's build line (docs/BUILDS.md): every build that runs, waits or ended last, and per screen the one
                 # on its way (Manager.builds), from one look at the line, so the editor has one source for every build.
                 'line': self.manager.build_queue.payload(),
-                'builds': self.manager.builds(screens, profiles),
+                'builds': self.manager.builds(physical, profiles),
                 # The build server: paired or not, there or not, on or off, what it builds (build_server/).
                 'build_server': self.manager.build_server.view(),
                 # The ESPHome every screen builds with here, the image's (screen_manager/Dockerfile): Settings, Builds says
@@ -85,7 +89,7 @@ class Inventory(Controller):
             # The page polls the light form; entities, backgrounds and icons (~100 KB) only on demand.
             return web.json_response(await self.seen_pending(self.changing()))
         screens, entities = self.manager.inventory()
-        payload = await self.seen_pending(self.changing(screens))
+        payload = await self.seen_pending(self.changing(editor_screens(self.manager, screens)))
         # A screen whose taps Home Assistant ignores because it may not perform actions (app 0.4.63): the editor says how
         # to allow them.
         blocked = await self.manager.ha.actions_blocked() if hasattr(self.manager.ha, 'actions_blocked') else set()
@@ -114,7 +118,8 @@ class Inventory(Controller):
         payload['builtin'] = [{'id': key, 'name': builtin_name(key, t), 'screen_name': builtin_name(key),
                                'device': t('addon.labels.built_into_screen'), 'area': '', 'state': 'ok'} for key in BUILTIN]
         payload['header'] = {**header_bar.catalogue(), 'suggestions': {
-            screen['id']: header_bar.suggestions(screen, entities, self.manager.ha.states, self.manager.registry_index()) for screen in payload['screens']}}
+            screen['id']: ([] if screen.get('virtual') else header_bar.suggestions(
+                screen, entities, self.manager.ha.states, self.manager.registry_index())) for screen in payload['screens']}}
         return web.json_response(payload)
 
     async def events(self, request):

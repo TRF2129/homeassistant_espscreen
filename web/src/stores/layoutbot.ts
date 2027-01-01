@@ -69,7 +69,7 @@ export const useLayoutbotStore = defineStore("layoutbot", () => {
   }
   /** The bot shows wherever there is a draft and it is not turned off; it works where Home Assistant has an AI Task that makes data, and
    * elsewhere its chat says how to connect one. */
-  const shown = computed(() => on.value && Boolean(doc.document) && Boolean(scr.selected));
+  const shown = computed(() => on.value && !scr.currentScreen?.virtual && Boolean(doc.document) && Boolean(scr.selected));
   const ready = computed(() => agents.value.length > 0);
   const available = computed(() => shown.value && ready.value);
   /** Look again after the person added an AI integration in Home Assistant (the full inventory lists the AI Tasks). */

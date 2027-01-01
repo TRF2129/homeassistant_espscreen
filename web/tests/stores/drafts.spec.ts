@@ -17,6 +17,7 @@ import { useSessionStore } from "../../src/stores/session";
 import type { Inventory, PageDocument, Screen } from "../../src/types";
 import { answerDialogs } from "../helpers/dialogs";
 import { fakeApi, failure, type ApiRequest } from "../helpers/fake-api";
+import { fakeVirtualApi } from "../helpers/virtual-api";
 import { screenFixture } from "../helpers/fixtures";
 import { disposePinia, freshPinia } from "../helpers/pinia";
 
@@ -29,7 +30,7 @@ function addon(...screens: Screen[]) {
   const kept = new Map(screens.map((item) => [item.id, clone(item)]));
   let revisions = 0;
   const inventory = () => ({ connected: true, screens: [...kept.values()].map(clone), entities: [] }) as unknown as Inventory;
-  const api = fakeApi({
+  const api = fakeVirtualApi(fakeApi({
     inventory, states: { states: {} }, capabilities: { capabilities: {} }, "POST header-preview": { items: [] },
     "PUT screens/:id": ({ params, body }: ApiRequest) => {
       const record = kept.get(params.id)!.page_document as PageDocument;
@@ -38,7 +39,7 @@ function addon(...screens: Screen[]) {
       kept.get(params.id)!.page_document = next;
       return { saved: true, document: next };
     },
-  });
+  })).api;
   /** Another browser saves the screen: a newer revision. */
   const elsewhere = (id: string) => { (kept.get(id)!.page_document as PageDocument).revision = `r${++revisions}`; };
   return { api, inventory, elsewhere };
@@ -144,7 +145,7 @@ describe("a draft kept in this browser", () => {
   it("is never kept for a preview screen, and never taken away from another tab", async () => {
     const { inventory } = addon(screen("hall"));
     const { doc, drafts, session } = boot(inventory);
-    const preview = session.createVirtualScreen("Desk preview", customPreview);
+    const preview = await session.createVirtualScreen("Desk preview", customPreview);
     doc.editDocument((draft) => { draft.title = "Preview 2"; });
     await nextTick();
     expect(stored(preview.id)).toBeNull();

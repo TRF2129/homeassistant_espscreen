@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Esta pantalla puede bloquear pero nunca desbloquear ni abrir. Ideal para una pantalla en la entrada, el garaje o un cuarto infantil."
       },
       "tilt_open": {
-        "label": "Lamas abiertas al",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lamas abiertas al",
         "100_hint": "Como en Home Assistant: 0 % es cerrado, 100 % totalmente abierto.",
         "50_hint": "Para persianas abiertas al 50 % y cerradas al 0 % y al 100 %, hacia un lado y hacia el otro, como el SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "Falló el comando de Home Assistant: {message}",
       "held": "En casa no ha cambiado nada. Activa «Los toques controlan dispositivos» para hacerlo de verdad.",
       "virtual": "Vista previa virtual",
-      "intro": "Diseña una pantalla con entidades de Home Assistant sin vincular hardware. Las vistas previas se guardan en este navegador.",
+      "intro": "Diseña una pantalla con entidades de Home Assistant sin vincular hardware. El complemento comparte las vistas previas con todos los navegadores conectados.",
       "profile": "Placa / perfil",
       "design_only": "Solo es un perfil de vista previa. No añade compatibilidad con el firmware físico de esta placa.",
       "override": "Modificar resolución o cuadrícula",
@@ -5269,9 +5269,9 @@
       "no_picture": "Aún sin imagen",
       "packet_error": "El firmware rechazó un paquete de vista previa: {message}",
       "stopped": "Vista previa del firmware detenida: {message}",
-      "remove": "La vista previa y su diseño guardado en este navegador.",
+      "remove": "La vista previa compartida y su diseño guardado en el complemento.",
       "save": "Guardar vista previa",
-      "saved": "Guardado en este navegador",
+      "saved": "Guardado en el complemento",
       "skipped": "No se pudo cargar la pantalla de vista previa {names} y se ha omitido.",
       "not_kept": "Este navegador no pudo guardar la pantalla de vista previa: su almacenamiento está lleno o bloqueado.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Tipo de vista previa",
       "kind_ipad": "Preajustes de pantalla iPad",
       "kind_board": "Perfiles de placas ESP32",
-      "ipad_profile": "Preajuste de pantalla iPad"
+      "ipad_profile": "Preajuste de pantalla iPad",
+      "shared": "Guardado en el complemento y compartido con todos los navegadores conectados. Es una pantalla virtual, no hardware vinculado."
     },
     "dashboard": {
       "title": "Panel",

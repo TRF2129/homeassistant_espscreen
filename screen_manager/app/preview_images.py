@@ -8,6 +8,7 @@ import re
 import core
 import picture_legacy
 import picture_question
+from preview_limits import valid_canvas
 
 # Firmware accepts HTTP image links. This virtual address is mapped to the authenticated ingress endpoint by the
 # browser (FirmwarePreview.vue), never fetched over the network.
@@ -59,8 +60,11 @@ async def answer(manager, data):
     if not isinstance(data, dict) or not isinstance(data.get('request'), dict) or not isinstance(data.get('shape'), dict):
         raise ValueError('An image request and preview shape are required.')
     shape, command = data['shape'], data['request']
+    revision = (command.get('data') or {}).get('rev') if isinstance(command.get('data'), dict) else None
+    if revision:
+        manager.preview_owner(revision, data.get('screen'), shape)
     width, height = shape.get('width'), shape.get('height')
-    if any(type(n) is not int or not 160 <= n <= 2560 for n in (width, height)):
+    if not valid_canvas(width, height):
         raise ValueError('Invalid preview image dimensions.')
     fields = command.get('data')
     if command.get('service') != 'esphome.screen_camera' or command.get('event') is not True or command.get('templates'):

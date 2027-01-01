@@ -15,6 +15,7 @@ import { useUiStore } from "../src/stores/ui";
 import { useWhoDrawsStore } from "../src/stores/who-draws";
 import type { PageLayout, Screen } from "../src/types";
 import { freshPinia } from "./helpers/pinia";
+import { setHidden } from "./helpers/browser";
 
 vi.mock("../src/components/FirmwarePreview.vue", () => ({
   default: defineComponent({
@@ -134,6 +135,27 @@ describe("the dashboard", () => {
     expect(preview(wrapper).props("walk")).toEqual({ control: false });
   });
 
+  it("returns to look-only when the dashboard address changes and ignores a late confirmation", async () => {
+    home([screen(), screen({ id: "text.other", name: "Other" })]);
+    await useUiStore().openDashboard("text.hall");
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    await wrapper.find("#dashboard-control").trigger("click");
+    answer(true);
+    await flushPromises();
+    expect(preview(wrapper).props("walk")).toEqual({ control: true });
+
+    await useUiStore().openDashboard("text.other");
+    await flushPromises();
+    expect(preview(wrapper).props("walk")).toEqual({ control: false });
+
+    await wrapper.find("#dashboard-control").trigger("click");
+    await useUiStore().openDashboard("text.hall");
+    answer(true);
+    await flushPromises();
+    expect(preview(wrapper).props("walk")).toEqual({ control: false });
+  });
+
   it("releases a wake lock that arrives after the dashboard has gone", async () => {
     const release = vi.fn(() => Promise.resolve());
     let grant: ((lock: { release: () => Promise<void> }) => void) | undefined;
@@ -148,6 +170,49 @@ describe("the dashboard", () => {
     grant!({ release });
     await flushPromises();
     expect(release).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(navigator, "wakeLock");
+  });
+
+  it("remounts the firmware when the saved revision or grid changes", async () => {
+    const current = screen();
+    home([current]);
+    await useUiStore().openDashboard(current.id);
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    const first = preview(wrapper).vm.$.vnode.key;
+    const changed = screen({
+      page_document: { format: "pages-v2", sourceGrid: { columns: 3, rows: 3 }, revision: "r2", layout: SAVED },
+    });
+    home([changed]);
+    await flushPromises();
+    expect(preview(wrapper).vm.$.vnode.key).not.toBe(first);
+  });
+
+  it("keeps only the latest of two overlapping wake lock requests", async () => {
+    const releases: ReturnType<typeof vi.fn>[] = [];
+    const grants: ((lock: { release: () => Promise<void> }) => void)[] = [];
+    const request = vi.fn(() => new Promise<{ release: () => Promise<void> }>((resolve) => {
+      grants.push(resolve);
+    }));
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+    home();
+    await useUiStore().openDashboard("text.hall");
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    setHidden(true);
+    setHidden(false);
+    await flushPromises();
+    expect(request).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 2; i++) {
+      const release = vi.fn(() => Promise.resolve());
+      releases.push(release);
+      grants[i]({ release });
+      await flushPromises();
+    }
+    expect(releases[0]).toHaveBeenCalledOnce();
+    expect(releases[1]).not.toHaveBeenCalled();
+    wrapper.unmount();
+    expect(releases[1]).toHaveBeenCalledOnce();
     Reflect.deleteProperty(navigator, "wakeLock");
   });
 

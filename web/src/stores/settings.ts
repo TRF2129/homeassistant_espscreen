@@ -57,6 +57,7 @@ export const useSettingsStore = defineStore("settings", () => {
   }
 
   function setSetting(key: string, value: any, delay: number) {
+    if (scr.currentScreen?.virtual) return;
     // One screen's changes at a time: the ones for the screen shown before go out first.
     if (target && target !== scr.selected && Object.keys(queue.value).length) {
       flushSettings();
@@ -77,6 +78,9 @@ export const useSettingsStore = defineStore("settings", () => {
   async function flushSettings(unloading = false) {
     clearTimeout(timer);
     if (flight.value || !Object.keys(queue.value).length || !target) return;
+    if (inv.inventory.screens.find((item) => item.id === target)?.virtual) {
+      queue.value = {}; target = null; settingEdits.value = {}; return;
+    }
     const screen = target, changes = queue.value;
     queue.value = {};
     const request = api(`screens/${encodeURIComponent(screen)}/settings`, {

@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Questo schermo può bloccare ma mai sbloccare o aprire. Utile per uno schermo in ingresso, in garage o nella cameretta."
       },
       "tilt_open": {
-        "label": "Lamelle aperte al",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lamelle aperte al",
         "100_hint": "Come in Home Assistant: 0 % è chiuso, 100 % del tutto aperto.",
         "50_hint": "Per tende aperte al 50 % e chiuse allo 0 % e al 100 %, da un lato e dall'altro, come lo SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "Comando Home Assistant non riuscito: {message}",
       "held": "A casa non è cambiato nulla. Attiva \"I tocchi controllano i dispositivi\" per farlo davvero.",
       "virtual": "Anteprima virtuale",
-      "intro": "Progetta uno schermo con entità di Home Assistant senza associare hardware. Le anteprime vengono salvate in questo browser.",
+      "intro": "Progetta uno schermo con entità Home Assistant senza associare hardware. Il componente aggiuntivo condivide le anteprime con tutti i browser collegati.",
       "profile": "Scheda / profilo",
       "design_only": "Solo profilo di anteprima. Non aggiunge il supporto firmware per questa scheda fisica.",
       "override": "Modifica risoluzione o griglia",
@@ -5269,9 +5269,9 @@
       "no_picture": "Ancora nessuna immagine",
       "packet_error": "Il firmware ha rifiutato un pacchetto di anteprima: {message}",
       "stopped": "Anteprima del firmware interrotta: {message}",
-      "remove": "L’anteprima e il suo layout salvato in questo browser.",
+      "remove": "L’anteprima condivisa e il layout salvato nel componente aggiuntivo.",
       "save": "Salva anteprima",
-      "saved": "Salvato in questo browser",
+      "saved": "Salvato nel componente aggiuntivo",
       "skipped": "Lo schermo di anteprima {names} non è stato caricato ed è stato escluso.",
       "not_kept": "Questo browser non ha potuto salvare lo schermo di anteprima: la sua memoria è piena o bloccata.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Tipo di anteprima",
       "kind_ipad": "Preset display iPad",
       "kind_board": "Profili scheda ESP32",
-      "ipad_profile": "Preset display iPad"
+      "ipad_profile": "Preset display iPad",
+      "shared": "Salvato nel componente aggiuntivo e condiviso con tutti i browser collegati. È un display virtuale, non hardware associato."
     },
     "dashboard": {
       "title": "Pannello",

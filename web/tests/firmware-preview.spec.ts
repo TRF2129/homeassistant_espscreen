@@ -76,7 +76,8 @@ describe("Firmware preview transport", () => {
     vi.mocked(api).mockResolvedValue(new Response(new Uint8Array([66, 77, 1, 2])));
     await preview();
     expect(send).toHaveBeenCalledWith('firmware-preview/image', 'POST',
-      { request, shape: { width: 720, height: 720, dpi: 170 } }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+      { request, screen: "text.hall", shape: { width: 720, height: 720, columns: 2, rows: 3, board: "guition", dpi: 170, look: "standard", inks: 0 } },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(vi.mocked(send).mock.calls.some(([path]) => path === 'firmware-preview/action')).toBe(false);
     const told = firmware.ccall.mock.calls.filter(([name]) => name === 'preview_receive').map(([, , , args]) => JSON.parse(String(args?.[0])));
     expect(told).toContainEqual({ ...packet, v: 2, seq: 5 });

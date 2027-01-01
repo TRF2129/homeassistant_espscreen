@@ -32,6 +32,7 @@ class Layouts:
         # The layout snapshot each screen's sensor already carries, so it is only written when it changes.
         self.published = {}
         self.store = LayoutStore(self.path, self.record_grid)
+        self.virtual_store = LayoutStore(self.path.parent / 'virtual-layouts.json', self.virtual_record_grid)
         # An app from before Language & region (app 0.2.90): its screens keep the 24 hours they show, until Home Assistant
         # says every screen's own clock setting was 12 hours (resolve_clock_pin). A new install starts on Automatic, and
         # is stored right away so a restart never takes it for an old one.
@@ -286,7 +287,10 @@ class Layouts:
         """The tiles of a screen's saved layout; for a firmware preview of the editor (preview_images.inbox_of), the tiles
         of the layout it compiled, by its revision, or of the last one compiled."""
         if preview_images.is_preview(inbox):
-            return self.preview_layouts.get(preview_images.revision_of(inbox), self.preview_tiles)
+            revision = preview_images.revision_of(inbox)
+            # The plain preview inbox is the explicit legacy revisionless path. A named but unknown revision is never
+            # answered with whichever layout another preview compiled last.
+            return self.preview_tiles if not revision else self.preview_layouts.get(revision, [])
         return self.layouts.get(inbox, {}).get('tiles', [])
 
     async def publish_layouts(self):

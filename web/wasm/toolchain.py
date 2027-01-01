@@ -94,7 +94,8 @@ def defines(tier='full'):
             *[f'-DSCREEN_MAX_{name}={value}' for name, value in ceilings.items()], '-DSCREEN_TEXT_LANGUAGES',
             '-DUSE_API_HOMEASSISTANT_ACTION_RESPONSES',
             *[f'-D{table.MODULES[name]["define"]}' for name in preview_modules(tier)], '-DGRID_COLS=8', '-DGRID_ROWS=8',
-            '-DLV_CONF_INCLUDE_SIMPLE', '-DLV_FONT_FMT_TXT_LARGE=1']
+            '-DLV_CONF_INCLUDE_SIMPLE', '-DLV_FONT_FMT_TXT_LARGE=1',
+            '-DPREVIEW_MIN_SIDE=160', '-DPREVIEW_MAX_SIDE=3072', '-DPREVIEW_MAX_PIXELS=6291456']
 
 
 def includes():

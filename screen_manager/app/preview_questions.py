@@ -20,6 +20,7 @@ import energy_history
 import light_effects
 import media_library
 import preview_images
+from preview_limits import valid_canvas
 import speakers
 import todo_feed
 
@@ -82,9 +83,11 @@ async def answer(manager, data):
     if not isinstance(data, dict) or not isinstance(data.get('request'), dict) or not isinstance(data.get('shape'), dict):
         raise ValueError('A request and a preview shape are required.')
     shape, command, control = data['shape'], data['request'], data.get('control') is True
-    if any(type(shape.get(key)) is not int or not low <= shape[key] <= high
-           for key, low, high in (('width', 160, 2560), ('height', 160, 2560), ('columns', 1, 8), ('rows', 1, 8))):
+    if not valid_canvas(shape.get('width'), shape.get('height'), shape.get('columns'), shape.get('rows')):
         raise ValueError('Invalid preview shape.')
+    # Validate ownership before any direct action or event lookup. A stale or borrowed revision must never select a
+    # layout, and a direct action must not bypass that check merely because it needs no tile of its own.
+    manager.preview_owner(data.get('revision'), data.get('screen'), shape)
     service = command.get('service')
     if not isinstance(service, str) or not re.fullmatch(r'[a-z0-9_]{1,64}\.[a-z0-9_]{1,64}', service) or command.get('templates'):
         raise ValueError('Invalid preview request.')

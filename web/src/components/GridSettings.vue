@@ -27,7 +27,7 @@ function step(axis: "columns" | "rows", index: 0 | 1, by: number) {
 }
 const cells = computed(() => (grid.value ? grid.value.columns * grid.value.rows : 0));
 // Standing up or lying down, on glass that turns (the add-on says which way it is to hang; null on square glass).
-const turns = computed(() => !!scr.currentScreen?.hang && doc.documentUpright !== null);
+const turns = computed(() => !scr.currentScreen?.virtual && !!scr.currentScreen?.hang && doc.documentUpright !== null);
 const ways = [[false, "landscape", "crop-landscape"], [true, "portrait", "crop-portrait"]] as const;
 </script>
 

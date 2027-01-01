@@ -1,0 +1,212 @@
+"""HTTP integration for shared virtual screens and physical-delivery isolation."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import AsyncMock
+
+from aiohttp.test_utils import TestClient, TestServer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'screen_manager' / 'app'))
+import test_portal
+from server import create_app
+
+
+SHAPE = {'width': 1024, 'height': 768, 'columns': 4, 'rows': 6, 'dpi': 165, 'look': 'standard', 'board': 'virtual720'}
+
+
+def metadata(identifier='virtual.ipad', name='iPad'):
+    return {'id': identifier, 'name': name, 'shape': dict(SHAPE), 'board': 'virtual720', 'orientation': 'landscape'}
+
+
+class VirtualScreenApiTests(test_portal.ManagerTests):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / 'screens.json'
+        self.manager = self.setup_manager(self.path)
+        self.manager.ha.send = AsyncMock()
+        self.client = TestClient(TestServer(create_app(self.manager, True)))
+        await self.client.start_server()
+        self.addAsyncCleanup(self.client.close)
+        inventory = await (await self.client.get('/api/inventory')).json()
+        self.headers = {'X-Screen-CSRF': inventory['csrf']}
+
+    async def create(self, identifier='virtual.ipad', name='iPad'):
+        response = await self.client.post('/api/virtual-screens', headers=self.headers, json={'metadata': metadata(identifier, name)})
+        self.assertEqual(response.status, 201, await response.text())
+        return await response.json()
+
+    async def test_create_appears_in_inventory_and_persists_without_delivery(self):
+        created = await self.create()
+        self.assertTrue(created['virtual'])
+        self.assertEqual(created['shape']['width'], 1024)
+        self.assertEqual(created['page_document']['format'], 'pages-v2')
+        self.assertTrue((self.path.parent / 'virtual-screens.json').exists())
+        self.assertTrue((self.path.parent / 'virtual-layouts.json').exists())
+        for suffix in ('', '?light=1'):
+            response = await self.client.get('/api/inventory' + suffix)
+            screens = (await response.json())['screens']
+            self.assertIn('virtual.ipad', {screen['id'] for screen in screens})
+        self.manager.ha.send.assert_not_called()
+        restarted = self.setup_manager(self.path)
+        self.assertIsNotNone(restarted.virtual_screens.get('virtual.ipad'))
+        self.assertIsNotNone(restarted.virtual_store.get('virtual.ipad'))
+
+    async def test_layout_and_workspace_revision_conflicts(self):
+        created = await self.create()
+        document = created['page_document']
+        draft = deepcopy(document['layout'])
+        draft['title'] = 'Edited on iPad'
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/layout', headers=self.headers,
+                                         json={'format': 'pages-v2', 'revision': document['revision'], 'layout': draft})
+        self.assertEqual(response.status, 200, await response.text())
+        saved = (await response.json())['document']
+        stale = await self.client.put('/api/virtual-screens/virtual.ipad/layout', headers=self.headers,
+                                      json={'format': 'pages-v2', 'revision': document['revision'], 'layout': draft})
+        self.assertEqual(stale.status, 409)
+        workspace = {'revision': saved['workspace']['revision'], 'positions': {saved['layout']['homePageId']: {'x': 4, 'y': 5}}}
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/workspace', headers=self.headers,
+                                         json={'revision': saved['revision'], 'workspace': workspace})
+        self.assertEqual(response.status, 200, await response.text())
+        stale = await self.client.put('/api/virtual-screens/virtual.ipad/workspace', headers=self.headers,
+                                      json={'revision': saved['revision'], 'workspace': workspace})
+        self.assertEqual(stale.status, 409)
+        self.manager.ha.send.assert_not_called()
+
+    async def test_rename_shape_and_delete_use_metadata_revision(self):
+        created = await self.create()
+        response = await self.client.patch('/api/virtual-screens/virtual.ipad', headers=self.headers,
+                                           json={'name': 'Wall iPad', 'revision': created['metadata_revision']})
+        self.assertEqual(response.status, 200, await response.text())
+        renamed = await response.json()
+        self.assertEqual(renamed['name'], 'Wall iPad')
+        stale = await self.client.patch('/api/virtual-screens/virtual.ipad', headers=self.headers,
+                                        json={'name': 'Stale', 'revision': created['metadata_revision']})
+        self.assertEqual(stale.status, 409)
+        response = await self.client.delete('/api/virtual-screens/virtual.ipad', headers=self.headers,
+                                            json={'revision': renamed['metadata_revision']})
+        self.assertEqual(response.status, 200, await response.text())
+        self.assertIsNone(self.manager.virtual_screens.get('virtual.ipad'))
+        self.assertIsNone(self.manager.virtual_store.get('virtual.ipad'))
+        self.manager.ha.send.assert_not_called()
+
+    async def test_migration_preserves_id_and_refuses_duplicate(self):
+        local = await self.create('virtual.local', 'Local')
+        document = local['page_document']
+        response = await self.client.post('/api/virtual-screens/migrate', headers=self.headers,
+                                          json={'metadata': metadata('virtual.local', 'Local'), 'document': document})
+        self.assertEqual(response.status, 409)
+        self.assertEqual(self.manager.virtual_store.get('virtual.local')['revision'], document['revision'])
+        self.manager.ha.send.assert_not_called()
+
+    async def test_successful_migration_assigns_fresh_document_revisions(self):
+        source = await self.create('virtual.source', 'Source')
+        document = deepcopy(source['page_document'])
+        document['revision'] = 'browser-document-revision'
+        document['workspace']['revision'] = 'browser-workspace-revision'
+        response = await self.client.post('/api/virtual-screens/migrate', headers=self.headers, json={
+            'metadata': metadata('virtual.migrated', 'Migrated'), 'document': document})
+        self.assertEqual(response.status, 201, await response.text())
+        migrated = await response.json()
+        saved = migrated['page_document']
+        self.assertNotEqual(saved['revision'], document['revision'])
+        self.assertNotEqual(saved['workspace']['revision'], document['workspace']['revision'])
+        draft = deepcopy(saved['layout'])
+        draft['title'] = 'Saved after migration'
+        response = await self.client.put('/api/virtual-screens/virtual.migrated/layout', headers=self.headers,
+                                         json={'format': 'pages-v2', 'revision': saved['revision'], 'layout': draft})
+        self.assertEqual(response.status, 200, await response.text())
+
+    async def test_large_ipad_and_board_backed_grid_metadata(self):
+        large = metadata('virtual.large', 'Large iPad')
+        large['shape'].update(width=2752, height=2064, columns=8, rows=8)
+        response = await self.client.post('/api/virtual-screens', headers=self.headers, json={'metadata': large})
+        self.assertEqual(response.status, 201, await response.text())
+        self.assertEqual((await response.json())['shape']['width'], 2752)
+
+        board = metadata('virtual.board', 'Board preview')
+        board.update(board='guition')
+        board['shape'].update(width=480, height=480, columns=2, rows=3, dpi=170, board='guition')
+        response = await self.client.post('/api/virtual-screens', headers=self.headers, json={'metadata': board})
+        self.assertEqual(response.status, 201, await response.text())
+        created = await response.json()
+        self.assertEqual(created['shape']['catalog']['name'], 'Guition')
+        self.assertEqual(created['grids']['landscape']['max'], [3, 5])
+        self.assertNotIn('delivery', created)
+        self.assertNotIn('settings', created)
+        document = created['page_document']
+        response = await self.client.put('/api/virtual-screens/virtual.board/layout', headers=self.headers, json={
+            'format': 'pages-v2', 'revision': document['revision'], 'layout': document['layout'],
+            'adaptation': {'from': document['sourceGrid'], 'to': {'columns': 3, 'rows': 3}}})
+        self.assertEqual(response.status, 200, await response.text())
+        response = await self.client.put('/api/virtual-screens/virtual.board/layout', headers=self.headers, json={
+            'format': 'pages-v2', 'revision': (await response.json())['document']['revision'],
+            'layout': document['layout'],
+            'adaptation': {'from': {'columns': 3, 'rows': 3}, 'to': {'columns': 8, 'rows': 8}}})
+        self.assertEqual(response.status, 400)
+
+    async def test_existing_page_tiles_can_be_saved_again(self):
+        created = await self.create()
+        document = created['page_document']
+        draft = deepcopy(document['layout'])
+        page = draft['pages'][0]
+        tile_id = 'aaaaaaaaaaaaaaaa'
+        page['tiles'] = [{'id': tile_id, 'content': {'kind': 'entity', 'entityId': 'light.a'},
+                          'placement': {'row': 0, 'column': 0, 'columns': 1, 'rows': 1},
+                          'appearance': {'label': ''}, 'interaction': {}}]
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/layout', headers=self.headers,
+                                         json={'format': 'pages-v2', 'revision': document['revision'], 'layout': draft})
+        self.assertEqual(response.status, 200, await response.text())
+        saved = (await response.json())['document']
+        draft['title'] = 'Second save'
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/layout', headers=self.headers,
+                                         json={'format': 'pages-v2', 'revision': saved['revision'], 'layout': draft})
+        self.assertEqual(response.status, 200, await response.text())
+        # An entity already in the saved document remains editable if Home Assistant temporarily stops listing it.
+        screens, entities = self.manager.inventory()
+        self.manager.inventory = lambda: (screens, [e for e in entities if e['id'] != 'light.a'])
+        saved = (await response.json())['document']
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/layout', headers=self.headers,
+                                         json={'format': 'pages-v2', 'revision': saved['revision'], 'layout': draft})
+        self.assertEqual(response.status, 200, await response.text())
+
+    async def test_migration_preserves_an_adapted_source_grid(self):
+        source = await self.create('virtual.source', 'Source')
+        document = deepcopy(source['page_document'])
+        document['sourceGrid'] = {'columns': 3, 'rows': 2}
+        metadata_in = metadata('virtual.adapted', 'Adapted')
+        response = await self.client.post('/api/virtual-screens/migrate', headers=self.headers,
+                                         json={'metadata': metadata_in, 'document': document})
+        self.assertEqual(response.status, 201, await response.text())
+        self.assertEqual((await response.json())['page_document']['sourceGrid'], {'columns': 3, 'rows': 2})
+
+    async def test_inventory_does_not_enrich_virtual_screen_as_physical(self):
+        created = await self.create()
+        original_fill = __import__('routes.screen_view', fromlist=['ScreenView']).ScreenView.fill
+        def checked_fill(view, screen):
+            self.assertFalse(screen.get('virtual'), 'virtual screen passed through physical enrichment')
+            return original_fill(view, screen)
+        with unittest.mock.patch('routes.inventory.ScreenView.fill', checked_fill):
+            response = await self.client.get('/api/inventory')
+        self.assertEqual(response.status, 200, await response.text())
+        listed = next(screen for screen in (await response.json())['screens'] if screen['id'] == created['id'])
+        self.assertEqual(listed['shape'], created['shape'])
+        self.assertNotIn('delivery', listed)
+        self.assertNotIn('settings', listed)
+        self.manager.ha.send.assert_not_called()
+
+    async def test_physical_routes_do_not_accept_virtual_ids(self):
+        await self.create()
+        response = await self.client.put('/api/screens/virtual.ipad', headers=self.headers,
+                                         json={'format': 'pages-v2', 'revision': None, 'layout': {'title': 'Bad', 'pages': []}})
+        self.assertEqual(response.status, 400)
+        response = await self.client.delete('/api/screens/virtual.ipad', headers=self.headers)
+        self.assertEqual(response.status, 400)
+        self.manager.ha.send.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

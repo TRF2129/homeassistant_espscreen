@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Ez a kijelző be tud zárni, de kinyitni vagy nyitni soha. Jó választás előszobába, garázsba vagy gyerekszobába szánt kijelzőhöz."
       },
       "tilt_open": {
-        "label": "Lamellák nyitva ennél",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lamellák nyitva ennél",
         "100_hint": "Ahogy a Home Assistant: 0 % zárva, 100 % teljesen nyitva.",
         "50_hint": "Olyan redőnyökhöz, amelyek 50 %-nál nyitva, 0 %-nál és 100 %-nál az egyik és a másik irányba zárva vannak, mint a SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "A Home Assistant parancs sikertelen: {message}",
       "held": "Otthon semmi sem változott. Kapcsold be ezt: „A koppintások vezérlik az eszközöket”, hogy tényleg megtörténjen.",
       "virtual": "Virtuális előnézet",
-      "intro": "Tervezz kijelzőt Home Assistant entitásokkal, hardver párosítása nélkül. Az előnézetek ebben a böngészőben mentődnek.",
+      "intro": "Képernyőt tervezhetsz Home Assistant entitásokkal hardver párosítása nélkül. A bővítmény minden csatlakozott böngészővel megosztja az előnézeteket.",
       "profile": "Kártya / profil",
       "design_only": "Csak előnézeti profil. Ez nem ad fizikai firmware-támogatást ehhez a kártyához.",
       "override": "Felbontás vagy rács felülírása",
@@ -5269,9 +5269,9 @@
       "no_picture": "Még nincs kép",
       "packet_error": "A firmware elutasított egy előnézeti csomagot: {message}",
       "stopped": "A firmware-előnézet leállt: {message}",
-      "remove": "Az előnézet és a böngészőben mentett elrendezése.",
+      "remove": "A megosztott előnézet és mentett elrendezése a bővítményben.",
       "save": "Előnézet mentése",
-      "saved": "Mentve ebben a böngészőben",
+      "saved": "A bővítményben mentve",
       "skipped": "A(z) {names} előnézeti kijelző nem tölthető be, kimaradt.",
       "not_kept": "Ez a böngésző nem tudta tárolni az előnézeti kijelzőt: a tárhelye megtelt vagy le van tiltva.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Előnézet típusa",
       "kind_ipad": "iPad-kijelző előbeállítások",
       "kind_board": "ESP32 lap profilok",
-      "ipad_profile": "iPad-kijelző előbeállítás"
+      "ipad_profile": "iPad-kijelző előbeállítás",
+      "shared": "A bővítményben mentve és minden csatlakozott böngészővel megosztva. Ez virtuális kijelző, nem párosított hardver."
     },
     "dashboard": {
       "title": "Vezérlőpult",

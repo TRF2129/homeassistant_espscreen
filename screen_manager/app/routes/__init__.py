@@ -22,11 +22,12 @@ from routes.sounds import Sounds
 from routes.storage import Storage
 from routes.updates import Updates
 from routes.vacuum_maps import VacuumMaps
+from routes.virtual_screens import VirtualScreens
 
 
 def controllers(editor):
     """Every controller, in the order their addresses are tried."""
-    kinds = [Page, Inventory, Entities, Layouts, Layoutbot, Screens, AppSettings, Updates, Media, Preview, Faces, Events, Sounds, Storage, VacuumMaps, ButtonImages, Boards, Firmware, Builds, Reports, Shops, Icons]
+    kinds = [Page, Inventory, Entities, Layouts, Layoutbot, Screens, VirtualScreens, AppSettings, Updates, Media, Preview, Faces, Events, Sounds, Storage, VacuumMaps, ButtonImages, Boards, Firmware, Builds, Reports, Shops, Icons]
     if editor.features['plugins']:  # an app without plugins has none of their addresses
         kinds.append(Plugins)
     return [kind(editor) for kind in kinds]

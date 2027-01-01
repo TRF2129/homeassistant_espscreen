@@ -9,6 +9,13 @@
 #include <vector>
 #include "lvgl.h"
 #include "host_shims.h"
+
+#ifndef PREVIEW_MAX_SIDE
+#define PREVIEW_MAX_SIDE 3072
+#endif
+#ifndef PREVIEW_MAX_PIXELS
+#define PREVIEW_MAX_PIXELS 6291456
+#endif
 #define USE_RUNTIME_IMAGE_BMP
 #ifndef HOT
 #define HOT
@@ -48,7 +55,7 @@ class RuntimeImage {
   image::ImageType get_type() const { return image::IMAGE_TYPE_RGB565; }
   bool has_transparency() const { return false; }
   size_t resize(int w, int h) {
-    if (w < 1 || h < 1 || w > 2560 || h > 2560) return 0;
+    if (w < 1 || h < 1 || w > PREVIEW_MAX_SIDE || h > PREVIEW_MAX_SIDE || size_t(w) * size_t(h) > PREVIEW_MAX_PIXELS) return 0;
     pixels.resize(size_t(w) * h);
     descriptor = {};
     descriptor.header.magic = LV_IMAGE_HEADER_MAGIC;

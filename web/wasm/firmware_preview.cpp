@@ -19,6 +19,16 @@
 #include "image_transport.h"
 #include "settings_transport.h"
 
+#ifndef PREVIEW_MIN_SIDE
+#define PREVIEW_MIN_SIDE 160
+#endif
+#ifndef PREVIEW_MAX_SIDE
+#define PREVIEW_MAX_SIDE 3072
+#endif
+#ifndef PREVIEW_MAX_PIXELS
+#define PREVIEW_MAX_PIXELS 6291456
+#endif
+
 static_assert(ESP_SCREEN_RENDERER_ABI == 3, "Update the host adapter for the renderer ABI change");
 
 // What the hardware can do (hw.h), for the plugin host and a plugin that asks: a browser has no speaker, microphone or
@@ -206,8 +216,9 @@ uint8_t *preview_fonts(const char *key, int size) {
   return nullptr;
 }
 int preview_init(int w, int h, int display_dpi, int columns, int rows) {
-  if (display || !profile || w < 160 || h < 160 || w > 2560 || h > 2560 || columns < 1 || rows < 1 ||
-      columns > 8 || rows > 8 || columns * rows > 64) return 0;
+  if (display || !profile || w < PREVIEW_MIN_SIDE || h < PREVIEW_MIN_SIDE ||
+      w > PREVIEW_MAX_SIDE || h > PREVIEW_MAX_SIDE || size_t(w) * size_t(h) > PREVIEW_MAX_PIXELS ||
+      columns < 1 || rows < 1 || columns > 8 || rows > 8 || columns * rows > 64) return 0;
   width = w; height = h;
   lv_init();
   lv_tick_set_cb(esphome::millis);

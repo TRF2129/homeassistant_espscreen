@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Dieser Bildschirm kann verriegeln, aber nie entriegeln oder öffnen. Gut für einen Bildschirm im Eingang, in der Garage oder im Kinderzimmer."
       },
       "tilt_open": {
-        "label": "Lamellen offen bei",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lamellen offen bei",
         "100_hint": "Wie in Home Assistant: 0 % ist geschlossen, 100 % ganz offen.",
         "50_hint": "Für Lamellen, die bei 50 % offen und bei 0 % und 100 % in die eine und die andere Richtung geschlossen sind, wie der SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "Home Assistant-Befehl fehlgeschlagen: {message}",
       "held": "Zu Hause hat sich nichts geändert. Schalte „Tippen steuert Geräte“ ein, um es wirklich zu tun.",
       "virtual": "Virtuelle Vorschau",
-      "intro": "Gestalte einen Bildschirm mit Home Assistant-Entitäten, ohne Hardware zu koppeln. Vorschauen werden in diesem Browser gespeichert.",
+      "intro": "Entwerfe einen Bildschirm mit Home-Assistant-Entitäten ohne Hardware-Kopplung. Der Add-on teilt Vorschauen mit allen verbundenen Browsern.",
       "profile": "Board / Profil",
       "design_only": "Nur ein Vorschauprofil. Damit wird keine Unterstützung für die physische Firmware dieses Boards hinzugefügt.",
       "override": "Auflösung oder Raster anpassen",
@@ -5269,9 +5269,9 @@
       "no_picture": "Noch kein Bild",
       "packet_error": "Die Firmware hat ein Vorschaupaket abgelehnt: {message}",
       "stopped": "Firmware-Vorschau angehalten: {message}",
-      "remove": "Die Vorschau und ihr gespeichertes Layout in diesem Browser.",
+      "remove": "Die geteilte Vorschau und ihr gespeichertes Layout im Add-on.",
       "save": "Vorschau speichern",
-      "saved": "In diesem Browser gespeichert",
+      "saved": "Im Add-on gespeichert",
       "skipped": "Vorschau-Bildschirm {names} ließ sich nicht laden und wurde ausgelassen.",
       "not_kept": "Dieser Browser konnte den Vorschau-Bildschirm nicht speichern: Sein Speicher ist voll oder gesperrt.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Vorschautyp",
       "kind_ipad": "iPad-Anzeigevoreinstellungen",
       "kind_board": "ESP32-Platinenprofile",
-      "ipad_profile": "iPad-Anzeigevoreinstellung"
+      "ipad_profile": "iPad-Anzeigevoreinstellung",
+      "shared": "Im Add-on gespeichert und mit allen verbundenen Browsern geteilt. Dies ist eine virtuelle Anzeige, keine gekoppelte Hardware."
     },
     "dashboard": {
       "title": "Dashboard",

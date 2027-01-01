@@ -155,6 +155,37 @@ describe("saving", () => {
     expect([doc.dirty, doc.documentRevision, ui.notice?.message]).toEqual([false, "r2", t("editor.screen_view.saved.current")]);
     expect(doc.saved).toBeGreaterThan(0);
   });
+  it("keeps a workspace edit made while a layout save without the workspace is in flight", async () => {
+    const { api } = addon(screen("hall", [], 2));
+    openScreen("hall");
+    const doc = useDocumentStore();
+    setScreenTitle("Layout edit");
+    const answer = api.defer("PUT screens/:id");
+    const saving = doc.save();
+    doc.setEditorMode("advanced");
+    const page = doc.document!.pages[1].id;
+    doc.moveWorkspacePage(page, 8, 9);
+    expect(api.asked("PUT screens/:id")[0].body.workspace).toBeUndefined();
+    answer.resolve();
+    await saving;
+    expect(doc.workspace.positions[page]).toEqual({ x: 8, y: 9 });
+    expect(doc.workspaceDirty).toBe(true);
+  });
+
+  it("preserves local positions and opens the conflict flow when a workspace save is stale", async () => {
+    const { api } = addon(screen("hall", [], 2));
+    openScreen("hall");
+    const doc = useDocumentStore();
+    doc.setEditorMode("advanced");
+    const page = doc.document!.pages[1].id;
+    doc.moveWorkspacePage(page, 6, 7);
+    api.on("PUT screens/:id/workspace", failure(409, "Changed elsewhere"));
+    await doc.saveWorkspace();
+    expect(doc.workspace.positions[page]).toEqual({ x: 6, y: 7 });
+    expect(doc.workspaceDirty).toBe(true);
+    expect(doc.conflict).toBe(true);
+  });
+
   it("says a conflict when another tab saved first, and keeps this draft or reads the saved one as chosen", async () => {
     const { api, elsewhere } = addon(screen("hall"));
     openScreen("hall");

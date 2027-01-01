@@ -6,19 +6,19 @@
 import { useEventListener } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed, effectScope, onScopeDispose, ref } from "vue";
-import { getJson, send, setCsrf } from "../api";
+import { ApiError, getJson, send, setCsrf } from "../api";
 import { editorLanguage, t } from "../i18n";
-import * as pages from "../model/pages";
 import { previewGrids, usablePreview, validPreviewShape, type PreviewProfile } from "../model/preview";
 import { sizesOn } from "../model/sizes";
 import { slug } from "../model/slug";
 import { readStored, writeStored } from "../storage";
 import renderer from "../wasm/renderer.json";
-import type { BuildServerView, Inventory, PageDocument, Screen } from "../types";
+import type { BuildServerView, Inventory, PageDocument, Screen, ScreenShape } from "../types";
 import { lookups } from "./lookup";
 import { useUiStore } from "./ui";
 
 const VIRTUAL_SCREENS_KEY = "esp-screens.virtual-screens";
+const MIGRATION_ATTEMPTS_KEY = "esp-screens.virtual-screens.migration-attempts";
 // The browser opens a broken stream again by itself, but one it gave up on (CLOSED: ingress answered 502 while the add-on
 // restarted) stays closed: a new stream is opened instead, a little later each time, and the polls stand in meanwhile; a
 // stream that opens starts the count again.
@@ -59,64 +59,137 @@ export const useInventoryStore = defineStore("inventory", () => {
   });
   const entityOf = (id: string) => entityIndex.value.get(id);
 
-  // ---- Preview screens (app 0.4.32): kept in this browser's storage, shown beside the add-on's screens ----
-  // What a preview screen's firmware says it takes, as a screen of that grid says it (the five names and its spans). One
-  // that no longer reads is left out with a word about it (model/preview.ts usablePreview), the word said once for the
-  // same names.
-  let previewsSkipped = "";
-  function virtualScreens(): Screen[] {
-    let value: any[];
+  // ---- Shared virtual screens: server inventory is authoritative; local records remain only until migration ----
+  let migrationFlight: Promise<Screen[]> | null = null;
+  let migrationAttempts = new Set<string>();
+  const fingerprint = (screen: Screen) => `${screen.id}:${JSON.stringify(screen)}`;
+  try {
+    const kept = JSON.parse(readStored(MIGRATION_ATTEMPTS_KEY) || "[]");
+    if (Array.isArray(kept)) migrationAttempts = new Set(kept.filter((id) => typeof id === "string"));
+  } catch { /* a blocked store simply starts without remembered attempts */ }
+  function rememberAttempt(id: string) {
+    migrationAttempts.add(id);
+    writeStored(MIGRATION_ATTEMPTS_KEY, JSON.stringify([...migrationAttempts]));
+  }
+  function migrationCandidates() {
+    const stored = storedVirtualScreens();
+    const usable = stored.filter((screen) => usablePreview(screen, pluginsEnabled.value));
+    const skipped = stored.filter((screen) => !usable.includes(screen) && !migrationAttempts.has(fingerprint(screen)))
+      .map((screen) => screen.name || "?");
+    const screens = usable.filter((screen) => !migrationAttempts.has(fingerprint(screen))).map((screen): Screen => ({
+      ...screen, firmware: renderer.firmware, firmware_known: renderer.firmware,
+      tile_sizes: sizesOn(screen.shape!), grids: previewGrids(screen.shape!, screen.orientation), page_capability: 'ready' }));
+    return { screens, skipped };
+  }
+  function storedVirtualScreens(): Screen[] {
     try {
       const stored = JSON.parse(readStored(VIRTUAL_SCREENS_KEY) || "[]");
-      value = Array.isArray(stored) ? stored : [];
-    } catch { value = []; }
-    const usable = value.filter((s) => usablePreview(s, pluginsEnabled.value));
-    const skipped = value.filter((s) => !usable.includes(s)).map((s) => (typeof s?.name === "string" && s.name) || "?").join(", ");
-    if (skipped && skipped !== previewsSkipped) { previewsSkipped = skipped; setTimeout(() => ui.toast(t("editor.preview.skipped", { names: skipped })), 0); }
-    return usable.map((s) => ({ ...s, firmware: renderer.firmware, firmware_known: renderer.firmware,
-      tile_sizes: sizesOn(s.shape), grids: previewGrids(s.shape, s.orientation), page_capability: 'ready' }));
+      return Array.isArray(stored) ? stored.filter((screen) => screen?.virtual && typeof screen.id === "string") : [];
+    } catch { return []; }
   }
-  // A storage that keeps nothing (a private window, full or blocked) is said in the page's words, not the browser's, to
-  // whoever wrote: a new preview screen, a save, a rename, a removal. Each writes here first, so what was not kept is not
-  // changed either.
-  function persistVirtualScreens(screens = inventory.value.screens) {
-    if (!writeStored(VIRTUAL_SCREENS_KEY, JSON.stringify(screens.filter((s) => s.virtual)))) throw new Error(t("editor.preview.not_kept"));
+  function durableShape(shape: ScreenShape) {
+    // An allowlist, not a denylist: board orientations also carry camera boxes, rotations and grid bounds which are
+    // derived again by the add-on and are not durable metadata.
+    return { width: shape.width, height: shape.height, columns: shape.columns, rows: shape.rows,
+      ...(shape.dpi !== undefined ? { dpi: shape.dpi } : {}), ...(shape.look !== undefined ? { look: shape.look } : {}),
+      ...(shape.board !== undefined ? { board: shape.board } : {}) };
   }
-  // A preview screen kept before page documents (app 0.3.1) is brought to one by the add-on, once; one it cannot bring
-  // keeps what was kept.
-  async function migrateVirtualScreens() {
-    for (const screen of virtualScreens()) {
-      if (screen.page_document?.format === 'pages-v2') continue;
-      const sourceGrid = { columns: screen.shape!.columns, rows: screen.shape!.rows };
-      try {
-        const record = await send<PageDocument>('firmware-preview/import', 'POST', { document: screen.layout, sourceGrid });
-        record.revision = pages.instanceId();
-        persistVirtualScreens(virtualScreens().map(current => current.id === screen.id && !current.page_document
-          ? { ...current, page_document: record, source_grid: record.sourceGrid } : current));
-      } catch (error: any) { ui.toast(error.message); }
-    }
-    return virtualScreens();
+  function metadataOf(screen: Screen) {
+    if (!screen.shape) throw new Error(t("editor.preview.invalid_shape"));
+    const shape = durableShape(screen.shape);
+    return { id: screen.id, name: screen.name, shape, board: screen.board || shape.board || "virtual720",
+      orientation: screen.orientation || "landscape" };
   }
-  // A new preview screen, kept in this browser; the session opens it (stores/session.ts createVirtualScreen).
-  function createVirtualScreen(name: string, profile: PreviewProfile) {
+  function virtualMetadata(name: string, profile: PreviewProfile) {
     if (!name.trim() || !validPreviewShape(profile.shape)) throw new Error(t("editor.preview.invalid_shape"));
-    const { board, orientation } = profile;
-    const shape = JSON.parse(JSON.stringify(profile.shape));
-    const id = `virtual.${slug(name) || "preview"}-${Date.now().toString(36)}`;
-    const sourceGrid = { columns: shape.columns, rows: shape.rows };
-    const document: PageDocument = { format: 'pages-v2', revision: pages.instanceId(), sourceGrid,
-      layout: pages.emptyLayout(name.trim()), workspace: { revision: pages.instanceId(), positions: {} } };
-    const screen: Screen = {
-      id, name: name.trim(), online: false, virtual: true, board, orientation,
-      firmware: renderer.firmware, firmware_known: renderer.firmware, tile_limit: 64, full_page: true,
-      page_tiles_repeat: true, entity_tiles_repeat: true, no_title: true, climate_range: true, in_sync: true, shape, layout: { title: name.trim(), tiles: [], pages: 1 },
-      source_grid: sourceGrid, page_document: document, page_capability: 'ready',
-      tile_sizes: sizesOn(shape), grids: previewGrids(shape, orientation),
-    };
-    persistVirtualScreens([...inventory.value.screens, screen]);
-    inventory.value.screens.push(screen);
-    return screen;
+    const shape = durableShape(JSON.parse(JSON.stringify(profile.shape)));
+    const random = new Uint32Array(2);
+    crypto.getRandomValues(random);
+    const id = "virtual." + (slug(name) || "preview") + "-" + Date.now().toString(36) + "-" +
+      Array.from(random, (part) => part.toString(36)).join("-");
+    return { id, name: name.trim(), shape, board: profile.board, orientation: profile.orientation };
   }
+  async function createVirtualScreen(name: string, profile: PreviewProfile) {
+    const metadata = virtualMetadata(name, profile);
+    const created = await send<Screen>("virtual-screens", "POST", { metadata });
+    inventory.value.screens.push(created);
+    return created;
+  }
+  function migrateVirtualScreens(): Promise<Screen[]> {
+    if (migrationFlight) return migrationFlight;
+    migrationFlight = (async () => {
+      const { screens: local, skipped } = migrationCandidates();
+      const migrated: Screen[] = [];
+      const uploaded = new Map<string, string>();
+      for (const screen of local) {
+        const snapshot = JSON.stringify(storedVirtualScreens().find((stored) => stored.id === screen.id) ?? screen);
+        let submitted: Screen["page_document"] = screen.page_document;
+        try {
+          if (submitted?.format !== 'pages-v2') {
+            const sourceGrid = { columns: screen.shape!.columns, rows: screen.shape!.rows };
+            submitted = await send<PageDocument>('firmware-preview/import', 'POST', { document: screen.layout, sourceGrid });
+          }
+          const created = await send<Screen>('virtual-screens/migrate', 'POST', { metadata: metadataOf(screen), document: submitted });
+          migrated.push(created);
+          uploaded.set(screen.id, snapshot);
+        } catch (error: any) {
+          // A duplicate can be another tab's successful upload of this same record. Read it before deciding whether the
+          // local copy is complete; a different server record remains a conflict and is never overwritten or retried.
+          if (error instanceof ApiError && error.status === 409) {
+            try {
+              const existing = await getJson<Screen>(`virtual-screens/${encodeURIComponent(screen.id)}`);
+              const current = existing.page_document;
+              // The server projects the saved source grid into shape.columns/rows. Compare both records on that same
+              // grid so an adapted local preview is not mistaken for a different server screen.
+              const comparable = (record: Screen, page: Screen["page_document"]) => {
+                const metadata = metadataOf(record);
+                if (page?.format === 'pages-v2' && metadata.shape) {
+                  metadata.shape = { ...metadata.shape, columns: page.sourceGrid.columns, rows: page.sourceGrid.rows };
+                }
+                return metadata;
+              };
+              const sameMetadata = JSON.stringify(comparable(existing, current)) === JSON.stringify(comparable(screen, submitted));
+              const sameDocument = current?.format === 'pages-v2' && submitted?.format === 'pages-v2' &&
+                JSON.stringify(current.layout) === JSON.stringify(submitted.layout) &&
+                JSON.stringify(current.sourceGrid) === JSON.stringify(submitted.sourceGrid);
+              if (sameMetadata && sameDocument) {
+                migrated.push(existing);
+                uploaded.set(screen.id, snapshot);
+                continue;
+              }
+            } catch { /* the original conflict below is the useful answer */ }
+          }
+          // A rejected snapshot is not retried unchanged. Timeouts, rate limits and server failures may clear, so those
+          // can be tried again on the next refresh rather than stranding the record for the browser session.
+          if (error instanceof ApiError && error.status >= 400 && error.status < 500 &&
+              ![408, 425, 429].includes(error.status)) {
+            rememberAttempt(fingerprint(storedVirtualScreens().find((stored) => stored.id === screen.id) ?? screen));
+          }
+          ui.toast(error.message);
+        }
+      }
+      if (skipped.length) {
+        for (const screen of storedVirtualScreens()) {
+          if (!usablePreview(screen, pluginsEnabled.value)) rememberAttempt(fingerprint(screen));
+        }
+        ui.toast(t("editor.preview.skipped", { names: skipped.join(", ") }));
+      }
+      if (uploaded.size) {
+        // Remove only the exact snapshots uploaded. A newer local edit of the same id, or a record another tab added,
+        // remains for explicit reconciliation. The backup is written before the remaining list is changed.
+        const original = readStored(VIRTUAL_SCREENS_KEY) || "[]";
+        let records: any[] = [];
+        try { const parsed = JSON.parse(original); records = Array.isArray(parsed) ? parsed : []; } catch { /* kept in backup */ }
+        const remaining = records.filter((screen) => uploaded.get(screen?.id) !== JSON.stringify(screen));
+        if (!writeStored(VIRTUAL_SCREENS_KEY + '.pre-server', original) ||
+            !writeStored(VIRTUAL_SCREENS_KEY, JSON.stringify(remaining))) ui.toast(t("editor.preview.not_kept"));
+      }
+      return migrated;
+    })().finally(() => { migrationFlight = null; });
+    return migrationFlight;
+  }
+
+
 
   // ---- A new inventory, and who follows it ----
   // Whoever follows it (the session) is told once each inventory has arrived, in full, light or from the stream.
@@ -126,26 +199,38 @@ export const useInventoryStore = defineStore("inventory", () => {
     return () => { followers.delete(follower); };
   }
   const arrived = () => { for (const follower of followers) follower(); };
+  let arrival = 0;
   async function refresh(full = true) {
+    const asked = ++arrival;
     try {
       const data = await getJson(full ? "inventory" : "inventory?light=1");
+      if (asked !== arrival) return;
       if (data.csrf) setCsrf(data.csrf);
-      const virtual = await migrateVirtualScreens();
+      // Writes need the token this answer brought. Add screens migrated from this browser to the inventory read just
+      // before their upload; the next poll or stream message carries the server's authoritative list.
+      const migrated = await migrateVirtualScreens();
+      // Migration changed the server after this snapshot was read. Read its authoritative inventory once, whether or
+      // not a live message arrived meanwhile. The sequence check discards this older request if a newer one finished.
+      const authoritative = migrated.length ? await getJson(full ? "inventory" : "inventory?light=1") : data;
+      if (asked !== arrival) return;
+      if (authoritative.csrf) setCsrf(authoritative.csrf);
       // A light poll carries only screens and update status; keep the catalogues we have.
-      inventory.value = full ? data : { ...inventory.value, ...data };
-      inventory.value.build_server = newerServer(data.build_server);
-      inventory.value.screens = [...inventory.value.screens.filter((screen) => !screen.virtual), ...virtual];
+      inventory.value = full ? authoritative : { ...inventory.value, ...authoritative };
+      inventory.value.build_server = newerServer(authoritative.build_server);
+      inventory.value.screens = [...authoritative.screens || []];
       if (data.csrf) setCsrf(data.csrf);
       reachable.value = true;
       if (full) loaded.value = true;
       arrived();
     } catch {
-      reachable.value = false;
+      if (asked === arrival) reachable.value = false;
     }
   }
   function applyLive(data: Partial<Inventory>) {
+    arrival++;
+    if (data.csrf) setCsrf(data.csrf);
     inventory.value = { ...inventory.value, ...data, build_server: newerServer(data.build_server) } as Inventory;
-    inventory.value.screens = [...inventory.value.screens.filter((screen) => !screen.virtual), ...virtualScreens()];
+    inventory.value.screens = [...(data.screens || inventory.value.screens)];
     arrived();
   }
 
@@ -283,6 +368,6 @@ export const useInventoryStore = defineStore("inventory", () => {
   return {
     inventory, reachable, loaded, connected, tallerTilesEnabled, pluginsEnabled,
     ...lookups({ entityOf }),
-    persistVirtualScreens, createVirtualScreen, onArrival, refresh, applyLive, takeBuildServer, installClaudeSkill, installVideo, restartForVideo, start,
+    storedVirtualScreens, virtualMetadata, createVirtualScreen, migrateVirtualScreens, onArrival, refresh, applyLive, takeBuildServer, installClaudeSkill, installVideo, restartForVideo, start,
   };
 });

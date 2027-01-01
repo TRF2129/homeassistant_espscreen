@@ -28,16 +28,19 @@ const glass = computed(() => (screen.value && document.value ? glassOf(screen.va
 const control = ref(false);
 async function toggleControl() {
   if (control.value) { control.value = false; stir(); return; }
+  const addressed = ui.dashboardScreen;
   const yes = await askConfirm(t("editor.dashboard.control_question"), {
     confirm: t("editor.dashboard.control_enable"), detail: t("editor.dashboard.control_detail"),
   });
-  control.value = yes;
+  // The address may change while the confirmation is open. Permission belongs to the screen it was given for,
+  // never to whichever dashboard happens to be open when the answer arrives.
+  if (addressed === ui.dashboardScreen) control.value = yes;
   stir();
 }
 const walk = computed(() => ({ control: control.value }));
 const ready = ref(false), failed = ref(""), round = ref(0);
 // Another screen in the same component starts with a clean slate, not the last screen's error or first frame.
-watch(() => ui.dashboardScreen, () => { ready.value = false; failed.value = ""; note.value = ""; round.value += 1; });
+watch(() => ui.dashboardScreen, () => { control.value = false; ready.value = false; failed.value = ""; note.value = ""; round.value += 1; });
 // Its own pixels where the page has room for them, whole where it has not: the glass fills the page, letterboxed.
 const width = computed(() => (glass.value ? `min(100vw, calc(100dvh * ${glass.value.width / glass.value.height}))` : ""));
 const colours = computed(() => (glass.value ? glassColours(glass.value.dark, glass.value.inks) : {}));
@@ -60,33 +63,37 @@ function stir() { lively.value = true; fade.start(); }
 // A dashboard stays awake while it is looked at (the Screen Wake Lock API, Safari 16.4+): a browser without it, or one
 // that refuses, keeps the dashboard as it is. The lock lets go by itself when the page hides, and is asked again on return.
 type Sentinel = { release(): Promise<void> };
-let lock: Sentinel | null = null, lockWanted = false;
+let lock: Sentinel | null = null, lockWanted = false, lockFlight = 0;
 const seen = useDocumentVisibility();
 async function keepAwake() {
   const wakeLock = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<Sentinel> } }).wakeLock;
   if (!wakeLock || seen.value === "hidden") return;
+  const flight = ++lockFlight;
   lockWanted = true;
   try {
     const next = await wakeLock.request("screen");
-    if (lockWanted) lock = next;
-    else await next.release();
-  } catch { lock = null; }
+    if (lockWanted && flight === lockFlight) {
+      const previous = lock;
+      lock = next;
+      if (previous && previous !== next) await previous.release().catch(() => {});
+    } else await next.release();
+  } catch { if (flight === lockFlight) lock = null; }
 }
 watch(seen, (now) => {
-  if (now === "hidden") { lockWanted = false; void lock?.release().catch(() => {}); lock = null; }
+  if (now === "hidden") { lockWanted = false; lockFlight++; void lock?.release().catch(() => {}); lock = null; }
   else void keepAwake();
 });
 onMounted(() => { stir(); void keepAwake(); });
-onBeforeUnmount(() => { lockWanted = false; void lock?.release().catch(() => {}); lock = null; });
+onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().catch(() => {}); lock = null; });
 </script>
 
 <template>
   <div class="dashboard" :style="colours" @pointerdown="stir">
     <ConnectionBar class="dashboard-conn" />
     <!-- The glass itself, as the screen's own firmware draws it, under a finger as on the panel. -->
-    <template v-if="screen && document && glass && who.able && !failed">
+    <template v-if="inv.loaded && screen && document && glass && who.able && !failed">
       <div class="dashboard-glass" :style="{ width, aspectRatio: `${glass.width} / ${glass.height}` }">
-        <FirmwarePreview :key="`${screen.id}:${glass.width}x${glass.height}:${glass.inks}:${glass.dark}:${round}`"
+        <FirmwarePreview :key="`${screen.id}:${document.revision}:${glass.width}x${glass.height}:${glass.columns}x${glass.rows}:${glass.board}:${glass.inks}:${glass.dark}:${round}`"
           :glass="glass" :layout="document.layout" :walk="walk"
           @ready="ready = true" @held="say(t('editor.preview.held'))" @refusal="(message) => say(t('editor.preview.action_error', { message }))"
           @failed="(message, final) => { if (final) failed = message; else say(message); }" />

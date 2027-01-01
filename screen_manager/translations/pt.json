@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Este ecrã pode trancar mas nunca destrancar nem abrir. Bom para um ecrã na entrada, na garagem ou num quarto de criança."
       },
       "tilt_open": {
-        "label": "Lâminas abertas a",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lâminas abertas a",
         "100_hint": "Como no Home Assistant: 0 % é fechado, 100 % totalmente aberto.",
         "50_hint": "Para estores abertos a 50 % e fechados a 0 % e a 100 %, para um lado e para o outro, como o SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "O comando do Home Assistant falhou: {message}",
       "held": "Nada mudou em casa. Ative \"Os toques controlam dispositivos\" para o fazer a sério.",
       "virtual": "Pré-visualização virtual",
-      "intro": "Crie um ecrã com entidades do Home Assistant sem emparelhar hardware. As pré-visualizações são guardadas neste navegador.",
+      "intro": "Crie um ecrã com entidades do Home Assistant sem emparelhar hardware. O complemento partilha as pré-visualizações com todos os navegadores ligados.",
       "profile": "Placa / perfil",
       "design_only": "Apenas um perfil de pré-visualização. Não adiciona suporte de firmware para esta placa física.",
       "override": "Alterar resolução ou grelha",
@@ -5269,9 +5269,9 @@
       "no_picture": "Ainda sem imagem",
       "packet_error": "O firmware rejeitou um pacote de pré-visualização: {message}",
       "stopped": "Pré-visualização do firmware parada: {message}",
-      "remove": "A pré-visualização e a sua disposição guardada neste navegador.",
+      "remove": "A pré-visualização partilhada e o esquema guardado no complemento.",
       "save": "Guardar pré-visualização",
-      "saved": "Guardado neste navegador",
+      "saved": "Guardado no complemento",
       "skipped": "Não foi possível carregar o ecrã de pré-visualização {names}; foi deixado de fora.",
       "not_kept": "Este navegador não conseguiu guardar o ecrã de pré-visualização: o armazenamento está cheio ou bloqueado.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Tipo de pré-visualização",
       "kind_ipad": "Predefinições de ecrã iPad",
       "kind_board": "Perfis de placas ESP32",
-      "ipad_profile": "Predefinição de ecrã iPad"
+      "ipad_profile": "Predefinição de ecrã iPad",
+      "shared": "Guardado no complemento e partilhado com todos os navegadores ligados. É um ecrã virtual, não hardware emparelhado."
     },
     "dashboard": {
       "title": "Painel",

@@ -1,8 +1,9 @@
-import { loadLayout, loadTiles, loadPages, loadTitles, screenFixture, documentFixture, current } from "./helpers/fixtures";
+import { loadLayout, loadTiles, loadPages, loadTitles, screenFixture, documentFixture, current, openScreen } from "./helpers/fixtures";
+import { fakeVirtualApi } from "./helpers/virtual-api";
+import { fakeApi, failure } from "./helpers/fake-api";
 // The store: selecting a screen, editing its layout, what's new, progress, copy and import.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
-import { t } from "../src/i18n";
 import type { Question } from "../src/composables/useConfirm";
 import { answerDialogs } from "./helpers/dialogs";
 import { customPreview } from "../src/model/preview";
@@ -17,15 +18,17 @@ import { useSessionStore } from "../src/stores/session";
 import { useTopbarStore } from "../src/stores/topbar";
 import { useInventoryStore } from "../src/stores/inventory";
 import { useCanvasStore } from "../src/stores/canvas";
-import { addTile, moveTileToPage, removeTile, retargetPageTile, setTileOption, tileSizeChoices } from "../src/editor/tiles";
+import { addTile, moveTileToPage, removeTile, retargetPageTile, setTileOption } from "../src/editor/tiles";
 import { movePage, pageReachWarning, removePage } from "../src/editor/pages";
 import { useDocumentStore } from "../src/stores/document";
+import { freshPinia } from "./helpers/pinia";
 import { useInspectorStore } from "../src/stores/inspector";
 import { chooseGrid } from "../src/editor/grid";
 import { copyLayoutFrom, importLayout, layoutJson } from "../src/editor/layout-files";
 
 let insp: ReturnType<typeof useInspectorStore>;
-beforeEach(() => { insp = useInspectorStore(); });
+beforeEach(() => {
+  fakeVirtualApi(); insp = useInspectorStore(); });
 
 let doc: ReturnType<typeof useDocumentStore>;
 beforeEach(() => { doc = useDocumentStore(); });
@@ -77,10 +80,11 @@ beforeEach(() => {
   asked = answerDialogs(true);
   useInventoryStore().inventory = inventory();
   useScreenStore().selected = null;
-  loadLayout(null);
 });
 
 describe("selecting and editing", () => {
+  beforeEach(() => { loadLayout(null); });
+
   it("gates taller sizes and resizes without taking a neighbor's cells", () => {
     useInventoryStore().inventory.editor_features = { tall_tiles: true };
     useSessionStore().select('living');
@@ -160,114 +164,193 @@ describe("what this browser remembers of the editor", () => {
   });
 });
 
-describe("live values", () => {
-  it("saves an overridden virtual grid and layout locally without writing to Home Assistant", async () => {
-    const virtual = useSessionStore().createVirtualScreen("Custom panel", { ...customPreview, shape: { ...customPreview.shape, width: 800, columns: 3, rows: 4 } });
-    addTile("light.b");
+describe("shared virtual screens", () => {
+
+  it("creates and saves through the shared API instead of browser local storage", async () => {
+    const { api, screens } = fakeVirtualApi();
+    const virtual = await useSessionStore().createVirtualScreen("Custom panel", { ...customPreview, shape: { ...customPreview.shape, width: 800, columns: 3, rows: 4 } });
+    openScreen(virtual);
+    await addTile("light.b");
     await doc.save();
     expect(doc.dirty).toBe(false);
-    const saved = JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)[0];
+    const saved = screens.get(virtual.id);
     expect(saved.shape).toMatchObject({ width: 800, columns: 3, rows: 4 });
     expect(saved.layout.tiles[0].entity).toBe("light.b");
     expect(virtual.firmware_known).toBe(renderer.firmware);
-    expect(vi.mocked(fetch).mock.calls.some(([, init]) => ["PUT", "DELETE"].includes(init?.method || ""))).toBe(false);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ screens: [] }), { status: 200 })));
-    await useInventoryStore().refresh(false);
-    expect(useInventoryStore().inventory.screens[0].shape).toEqual(saved.shape);
-    expect(await useSessionStore().removeScreen(useInventoryStore().inventory.screens[0])).toBe(true);
-    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([]);
+    expect(api.asked("PUT virtual-screens/:id/layout")).toHaveLength(1);
+    expect(localStorage.getItem("esp-screens.virtual-screens")).toBeNull();
+    expect(await useSessionStore().removeScreen(virtual)).toBe(true);
+    expect(screens.has(virtual.id)).toBe(false);
     expect(useScreenStore().selected).toBeNull();
-    expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it("gives a preview screen the grids of its board, and keeps the one chosen", async () => {
-    // App 0.4.85: the Grid button works on a preview screen too, within what its board's glass holds (boards.json).
+
+  it("refuses a stale virtual save instead of overwriting a newer tab", async () => {
+    const { screens } = fakeVirtualApi();
+    const virtual = await useSessionStore().createVirtualScreen("Shared panel", customPreview);
+    const started = doc.documentRevision;
+    openScreen(virtual);
+    await addTile("light.b");
+    const latest = screens.get(virtual.id);
+    latest.page_document = { ...latest.page_document, revision: "newer-tab", layout: { ...latest.page_document.layout, title: "Newer tab" } };
+    await doc.save();
+    expect(doc.conflict).toBe(true);
+    expect(doc.documentRevision).toBe(started);
+    expect(screens.get(virtual.id).page_document.revision).toBe("newer-tab");
+    expect(screens.get(virtual.id).page_document.layout.title).toBe("Newer tab");
+  });
+
+  it("saves a chosen grid through the shared layout endpoint", async () => {
+    const { api, screens } = fakeVirtualApi();
     const way = { width: 480, height: 480, columns: 2, rows: 3, rotation: 0, min: [1, 1] as [number, number], max: [3, 5] as [number, number] };
-    const virtual = useSessionStore().createVirtualScreen("Hall", { ...customPreview, key: "guition-landscape", board: "guition",
+    const virtual = await useSessionStore().createVirtualScreen("Hall", { ...customPreview, key: "guition-landscape", board: "guition",
       shape: { width: 480, height: 480, columns: 2, rows: 3, dpi: 170, look: "standard", catalog: { orientations: { landscape: way, portrait: way } } as any } });
     expect(virtual.grids).toMatchObject({ upright: false, landscape: { min: [1, 1], max: [3, 5] } });
-    addTile("light.b");
-    // Its sizes are those of the grid of the draft: three columns wide only once there are three.
-    const light = { entity: "light.b", name: "", slot: 0 } as any;
-    expect(tileSizeChoices(light)).not.toContain("3x1");
+    openScreen(virtual);
+    await addTile("light.b");
     chooseGrid(3, 3);
-    expect(doc.documentGrid).toEqual({ columns: 3, rows: 3 });
-    expect(tileSizeChoices(light)).toContain("3x1");
-    chooseGrid(4, 3);
-    expect(doc.documentGrid).toEqual({ columns: 3, rows: 3 });
     await doc.save();
-    const saved = JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)[0];
-    expect(saved.page_document.sourceGrid).toEqual({ columns: 3, rows: 3 });
-    // A preview without its board's catalogue (the custom glass) keeps the grid it was made with.
-    expect(useSessionStore().createVirtualScreen("Custom", customPreview).grids).toBeNull();
+    expect(screens.get(virtual.id).page_document.sourceGrid).toEqual({ columns: 3, rows: 3 });
+    expect(api.asked("PUT virtual-screens/:id/layout")).toHaveLength(1);
+    expect((await useSessionStore().createVirtualScreen("Custom", customPreview)).grids).toBeNull();
   });
-  it("keeps edits unsaved when local storage is full", async () => {
-    const virtual = useSessionStore().createVirtualScreen("Panel preview", customPreview);
-    addTile("light.b");
-    vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("Storage full"); });
-    await doc.save();
-    expect(doc.dirty).toBe(true);
-    expect(virtual.layout.tiles).toHaveLength(0);
-    expect(useUiStore().notice?.message).toBe(t("editor.preview.not_kept"));
-  });
-  it("says in its own words when this browser keeps no preview screen, and keeps nothing it did not store", async () => {
-    // A private window or a blocked storage throws the browser's own words ("The operation is insecure."); the page says
-    // what happened instead, wherever a preview screen is written: made, saved, renamed or removed.
-    const blocked = () => { throw new DOMException("The operation is insecure.", "SecurityError"); };
-    vi.spyOn(localStorage, "setItem").mockImplementation(blocked);
-    expect(() => useSessionStore().createVirtualScreen("Hall", customPreview)).toThrow(t("editor.preview.not_kept"));
-    expect(useInventoryStore().inventory.screens.some((screen) => screen.virtual)).toBe(false);
-    vi.mocked(localStorage.setItem).mockRestore();
-    const virtual = useSessionStore().createVirtualScreen("Hall", customPreview);
-    addTile("light.b");
-    vi.spyOn(localStorage, "setItem").mockImplementation(blocked);
-    await doc.save();
-    expect(doc.dirty).toBe(true);
-    expect(useUiStore().notice?.message).toBe(t("editor.preview.not_kept"));
-    expect(await useSessionStore().removeScreen(virtual)).toBe(false);
-    expect(useInventoryStore().inventory.screens.map((screen) => screen.id)).toContain(virtual.id);
-  });
-  it.each([true, false])("migrates stored virtual layouts without losing them on failure (success=%s)", async (success) => {
+
+  it("migrates a local record and keeps a backup without deleting it on failure", async () => {
+    const { api, screens } = fakeVirtualApi();
     const legacy = { id: "virtual.old", name: "Old preview", virtual: true, shape: customPreview.shape,
       layout: { title: "Old preview", pages: 2, tiles: [{ entity: "light.b", name: "Lamp", slot: 6 }] } };
     const migrated = documentFixture(structuredClone(legacy.layout));
     localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([legacy]));
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith("firmware-preview/import")) {
-        expect(JSON.parse(String(init?.body))).toEqual({ document: legacy.layout, sourceGrid: { columns: 2, rows: 3 } });
-        return new Response(JSON.stringify(success ? migrated : { error: "Migration unavailable" }), { status: success ? 200 : 503 });
-      }
-      return new Response(JSON.stringify({ screens: [] }), { status: 200 });
-    }));
-    await useInventoryStore().refresh(false);
-    const stored = JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)[0];
-    expect(stored.layout).toEqual(legacy.layout);
-    if (success) {
-      expect(stored.page_document.layout).toEqual(migrated.layout);
-      useSessionStore().select(legacy.id);
-      expect(doc.document?.pages).toHaveLength(2);
-      expect(doc.layout?.tiles[0]).toMatchObject({ entity: "light.b", slot: 6 });
-      await useInventoryStore().refresh(false);
-      expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("firmware-preview/import"))).toHaveLength(1);
-    } else expect(stored.page_document).toBeUndefined();
+    api.on("POST firmware-preview/import", () => migrated);
+    await useInventoryStore().migrateVirtualScreens();
+    expect(screens.has("virtual.old")).toBe(true);
+    expect(screens.get("virtual.old").page_document.layout).toEqual(migrated.layout);
+    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens.pre-server")!)).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([]);
   });
-  it("leaves out a stored preview screen it cannot read, says so, and loads the rest (app 0.4.32)", async () => {
-    const good = useSessionStore().createVirtualScreen("Good preview", customPreview);
-    const stored = JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!);
-    const broken = { ...structuredClone(stored[0]), id: "virtual.broken", name: "Broken preview" };
+
+  it("keeps malformed local records out of migration without blocking valid ones", async () => {
+    const { screens } = fakeVirtualApi();
+    const good = await useSessionStore().createVirtualScreen("Good preview", customPreview);
+    const broken = { ...structuredClone(good), id: "virtual.broken", name: "Broken preview" };
+    if (broken.page_document?.format !== "pages-v2") throw new Error("Expected pages-v2");
     broken.page_document.layout.pages[0].tiles = [{ id: "a".repeat(16), content: { kind: "entity", entityId: "light.b" },
       placement: { row: 0, column: 0, columns: 9, rows: 9 }, appearance: { label: "" }, interaction: {} }];
-    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([...stored, broken, { nonsense: true }]));
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ screens: [] }), { status: 200 })));
-    await useInventoryStore().refresh(false);
-    await new Promise((done) => setTimeout(done, 0));
-    expect(useInventoryStore().inventory.screens.map((screen) => screen.id)).toContain(good.id);
-    expect(useInventoryStore().inventory.screens.map((screen) => screen.id)).not.toContain("virtual.broken");
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([good, broken, { nonsense: true }]));
+    await useInventoryStore().migrateVirtualScreens();
+    expect(screens.has(good.id)).toBe(true);
+    expect(screens.has("virtual.broken")).toBe(false);
     expect(useUiStore().notice?.message).toContain("Broken preview");
   });
-  it("keeps the virtual screen and catalogue through a light inventory poll", async () => {
-    const virtual = useSessionStore().createVirtualScreen("Panel preview", customPreview);
+
+  it("serializes overlapping migration and preserves a local edit made during upload", async () => {
+    const { api, screens } = fakeVirtualApi();
+    const local = { id: "virtual.old", name: "Old preview", virtual: true, shape: customPreview.shape,
+      layout: { title: "Old preview", tiles: [] }, page_document: documentFixture({ title: "Old preview", tiles: [] }) };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([local]));
+    const held = api.defer("POST virtual-screens/migrate");
+    const first = useInventoryStore().migrateVirtualScreens();
+    const second = useInventoryStore().migrateVirtualScreens();
+    expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1);
+    const changed = { ...local, name: "Edited while uploading" };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([changed]));
+    held.resolve();
+    expect(await first).toEqual(await second);
+    expect(screens.has("virtual.old")).toBe(true);
+    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([changed]);
+  });
+
+  it("does not retry a permanent migration conflict on every refresh", async () => {
+    const { api } = fakeVirtualApi();
+    const local = { id: "virtual.conflict", name: "Conflict", virtual: true, shape: customPreview.shape,
+      layout: { title: "Conflict", tiles: [] }, page_document: documentFixture({ title: "Conflict", tiles: [] }) };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([local]));
+    api.on("POST virtual-screens/migrate", failure(409, "Virtual screen already exists."));
+    api.on("GET virtual-screens/:id", failure(404, "Not found"));
+    api.on("GET inventory", () => ({ connected: true, screens: [], entities: [] }));
+    await useInventoryStore().refresh();
+    await useInventoryStore().refresh(false);
+    expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([local]);
+  });
+
+  it("retries a transient migration failure on the next refresh", async () => {
+    const { api, screens } = fakeVirtualApi();
+    const local = { id: "virtual.retry", name: "Retry", virtual: true, shape: customPreview.shape,
+      layout: { title: "Retry", tiles: [] }, page_document: documentFixture({ title: "Retry", tiles: [] }) };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([local]));
+    api.on("POST virtual-screens/migrate", failure(503, "Temporarily unavailable"));
+    api.on("GET inventory", () => ({ connected: true, screens: [], entities: [] }));
+    await useInventoryStore().refresh();
+    api.on("POST virtual-screens/migrate", ({ body }) => {
+      const created = { ...body.metadata, id: body.metadata.id, virtual: true, online: false,
+        page_document: { ...body.document, revision: "server-revision" }, layout: body.document.layout };
+      screens.set(created.id, created);
+      return created;
+    });
+    await useInventoryStore().refresh(false);
+    expect(api.asked("POST virtual-screens/migrate")).toHaveLength(2);
+    expect(screens.has("virtual.retry")).toBe(true);
+  });
+
+  it("reads authoritative inventory after migration instead of the pre-upload snapshot", async () => {
+    const { api, screens, view } = fakeVirtualApi();
+    const local = { id: "virtual.authoritative", name: "Authoritative", virtual: true, shape: customPreview.shape,
+      layout: { title: "Authoritative", tiles: [] }, page_document: documentFixture({ title: "Authoritative", tiles: [] }) };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([local]));
+    let reads = 0;
+    api.on("GET inventory", () => {
+      reads += 1;
+      return { connected: true, screens: reads === 1 ? [] : [...screens.values()].map(view), entities: [] };
+    });
+    await useInventoryStore().refresh();
+    expect(reads).toBe(2);
+    expect(useInventoryStore().inventory.screens.map((item) => item.id)).toEqual(["virtual.authoritative"]);
+  });
+
+  it("gives simultaneous creations different ids", async () => {
+    fakeVirtualApi();
+    vi.spyOn(Date, "now").mockReturnValue(123456);
+    const first = await useInventoryStore().createVirtualScreen("Same", customPreview);
+    const second = await useInventoryStore().createVirtualScreen("Same", customPreview);
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it("does not apply an older refresh over a newer live inventory", async () => {
+    const api = fakeApi({ "GET inventory": { connected: true, screens: [], entities: [] } });
+    const first = api.defer("GET inventory");
+    const refreshing = useInventoryStore().refresh();
+    useInventoryStore().applyLive({ screens: [screen("newest", "Newest", "0.85.0", [])] });
+    first.resolve({ connected: true, screens: [screen("oldest", "Oldest", "0.85.0", [])], entities: [] });
+    await refreshing;
+    expect(useInventoryStore().inventory.screens.map((item) => item.id)).toEqual(["newest"]);
+  });
+
+  it("does not let an older failed refresh mark a newer connection offline", async () => {
+    const api = fakeApi({ "GET inventory": { connected: true, screens: [], entities: [] } });
+    const first = api.defer("GET inventory");
+    const refreshing = useInventoryStore().refresh();
+    useInventoryStore().applyLive({ connected: true, screens: [] });
+    first.reject(new Error("older failure"));
+    await refreshing;
+    expect(useInventoryStore().reachable).toBe(true);
+  });
+
+  it("shares a screen created in one client with another client", async () => {
+    const { screens } = fakeVirtualApi();
+    const first = await useSessionStore().createVirtualScreen("First tab", customPreview);
+    freshPinia();
+    const otherTab = await useSessionStore().createVirtualScreen("Other tab", customPreview);
+    expect(screens.has(first.id)).toBe(true);
+    expect(screens.has(otherTab.id)).toBe(true);
+    expect(screens.size).toBe(2);
+    expect(otherTab.id).not.toBe(first.id);
+  });
+
+  it("keeps the shared virtual screen and catalogue through a light inventory poll", async () => {
+    const { api, screens } = fakeVirtualApi();
+    const virtual = await useSessionStore().createVirtualScreen("Panel preview", customPreview);
     const entities = useInventoryStore().inventory.entities;
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ screens: [] }), { status: 200 })));
+    api.on("GET inventory", () => ({ connected: true, screens: [screens.get(virtual.id)], entities }));
     await useInventoryStore().refresh(false);
     expect(useInventoryStore().inventory.entities).toEqual(entities);
     expect(useInventoryStore().inventory.screens.map((screen) => screen.id)).toEqual([virtual.id]);

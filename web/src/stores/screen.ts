@@ -162,10 +162,10 @@ export const useScreenStore = defineStore("screen", () => {
   async function renameScreen(screen: Screen, name: string) {
     try {
       if (screen.virtual) {
-        const updated = { ...screen, name: name.trim() || screen.name };
-        inv.persistVirtualScreens(inv.inventory.screens.map(item => item.id === screen.id ? updated : item));
-        Object.assign(screen, updated);
-        return true;
+        const revision = (screen as Screen & { metadata_revision?: string }).metadata_revision;
+        await send<Screen>(`virtual-screens/${encodeURIComponent(screen.id)}`, "PATCH", { name: name.trim() || screen.name, revision });
+        await inv.refresh(false);
+        return inv.inventory.screens.some((item) => item.id === screen.id);
       }
       const result = await send<{ name: string }>(`screens/${encodeURIComponent(screen.id)}/name`, "PUT", { name });
       const live = inv.inventory.screens.find((s) => s.id === screen.id);

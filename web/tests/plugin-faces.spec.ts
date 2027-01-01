@@ -87,7 +87,7 @@ afterEach(async () => {
 });
 
 async function preview(extra: Record<string, unknown> = {}, pluginsOf?: Screen) {
-  wrapper = mount(FirmwarePreview, { attachTo: document.body, props: { glass: glassWith({ pluginsOf }), ...extra } });
+  wrapper = mount(FirmwarePreview, { attachTo: document.body, props: { glass: glassWith(pluginsOf ? { pluginsOf } : {}), ...extra } });
   await flushPromises();
   return wrapper;
 }

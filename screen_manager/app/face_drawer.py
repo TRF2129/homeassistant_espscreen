@@ -31,6 +31,7 @@ import time
 from typing import Awaitable, Callable
 
 import build_memory
+from preview_limits import valid_canvas
 
 LOG = logging.getLogger('screen_manager')
 
@@ -75,13 +76,15 @@ def glass_of(given):
     """The glass a browser asks for, as draw.mjs takes it; ValueError for one no screen has."""
     if not isinstance(given, dict):
         raise ValueError('A preview glass is required.')
-    bounds = {'width': (160, 2560), 'height': (160, 2560), 'dpi': (60, 400), 'columns': (1, 8), 'rows': (1, 8), 'inks': (0, 16)}
+    bounds = {'width': (160, 3072), 'height': (160, 3072), 'dpi': (60, 400), 'columns': (1, 8), 'rows': (1, 8), 'inks': (0, 16)}
     glass = {}
     for name, (least, most) in bounds.items():
         value = given.get(name)
         if type(value) is not int or not least <= value <= most:
             raise ValueError('Invalid preview glass.')
         glass[name] = value
+    if not valid_canvas(glass['width'], glass['height'], glass['columns'], glass['rows']):
+        raise ValueError('Invalid preview glass.')
     profile = given.get('profile')
     if not isinstance(profile, str) or not re.fullmatch(r'[a-z0-9_]{1,40}', profile):
         raise ValueError('Invalid preview glass.')

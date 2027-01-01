@@ -6,9 +6,12 @@ import { describe, expect, it } from "vitest";
 import { i18n } from "../../src/i18n";
 import { useBuildsStore } from "../../src/stores/builds";
 import { useScreenStore } from "../../src/stores/screen";
+import { useSessionStore } from "../../src/stores/session";
 import { useUiStore } from "../../src/stores/ui";
 import type { Screen, ScreensaverChoice } from "../../src/types";
 import { failure, fakeApi } from "../helpers/fake-api";
+import { fakeVirtualApi } from "../helpers/virtual-api";
+import { customPreview } from "../../src/model/preview";
 import { useInventoryStore } from "../../src/stores/inventory";
 
 const t = (key: string, named: Record<string, unknown> = {}) => i18n.global.t(key, named);
@@ -96,15 +99,16 @@ describe("what can be done to a screen", () => {
     expect([scr.currentScreen!.name, useUiStore().notice?.message]).toEqual(["Hall (Home Assistant)", "That name is taken"]);
   });
 
-  it("renames a preview screen in this browser, an empty name keeping the one it had", async () => {
-    const scr = open(screen("virtual.desk", { virtual: true, name: "Desk" }));
-    const api = fakeApi();
+  it("renames a shared preview screen, an empty name keeping the one it had", async () => {
+    const { api, screens, view } = fakeVirtualApi();
+    api.on("GET inventory", () => ({ connected: true, screens: [...screens.values()].map(view), entities: [] }));
+    const created = await useSessionStore().createVirtualScreen("Desk", customPreview);
+    const scr = open(created);
     expect(await scr.renameScreen(scr.currentScreen!, "  Study ")).toBe(true);
     expect(scr.currentScreen!.name).toBe("Study");
-    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)[0].name).toBe("Study");
     expect(await scr.renameScreen(scr.currentScreen!, "   ")).toBe(true);
     expect(scr.currentScreen!.name).toBe("Study");
-    expect(api.calls).toEqual([]);
+    expect(api.asked("PATCH virtual-screens/:id")).toHaveLength(2);
   });
 
   it("forgets a screen New screen wrote, one at a time, and keeps it when the add-on refuses", async () => {

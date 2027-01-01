@@ -31,18 +31,42 @@ class Previews:
         # The editor's firmware previews (preview_images): the tiles of each layout one compiled, by its revision (the
         # `rev` its questions carry), the last few kept, and the last one for a question without a known revision.
         self.preview_tiles, self.preview_layouts = [], OrderedDict()
-        # The screen a preview's layout is of, by its revision: whose plugins it runs (plugin_home).
+        # The screen a preview's layout is of, by its revision: whose plugins it runs (plugin_home). Every entry also
+        # names the editor screen that owns it, so a revision from another screen is never answered with this layout.
         self.preview_screens = {}
+        self.preview_owners = {}
+        self.preview_contexts = {}
         # And its record, whose top bars open their entities' cards (preview_questions.py).
         self.preview_records = {}
 
-    def keep_preview(self, revision, tiles, screen, record):
+    def preview_owner(self, revision, owner, shape=None):
+        """The cached preview revision only for the editor screen and glass that compiled it.
+
+        Older revisionless questions keep their explicit legacy path. A named revision with no owner, an unknown or
+        evicted revision, or another screen's owner is refused before a layout or action can be selected.
+        """
+        if not isinstance(revision, str) or not preview_images.REVISION.fullmatch(revision):
+            raise ValueError('A current preview revision is required.')
+        if revision not in self.preview_layouts:
+            raise ValueError('This preview changed; draw it again before asking.')
+        expected = self.preview_owners.get(revision)
+        if not isinstance(owner, str) or not owner or expected != owner:
+            raise ValueError('This preview belongs to another screen; draw it again before asking.')
+        if shape is not None and self.preview_contexts.get(revision, {}).get('shape') != shape:
+            raise ValueError('This preview changed shape; draw it again before asking.')
+        return revision
+
+    def keep_preview(self, revision, tiles, screen, record, owner="", context=None):
         """The layout a preview runs, for the questions it asks next; the oldest makes way."""
         self.preview_layouts[revision] = tiles
         self.preview_layouts.move_to_end(revision)
         self.preview_screens[revision], self.preview_records[revision] = screen, record
+        self.preview_owners[revision] = owner
+        self.preview_contexts[revision] = context or {}
         while len(self.preview_layouts) > preview_images.LAYOUTS:
             gone, _ = self.preview_layouts.popitem(last=False)
             self.preview_screens.pop(gone, None)
             self.preview_records.pop(gone, None)
+            self.preview_owners.pop(gone, None)
+            self.preview_contexts.pop(gone, None)
             self.shelves.pop(preview_images.inbox_of(gone), None)

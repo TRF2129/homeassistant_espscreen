@@ -12,11 +12,13 @@ import { moveTileAndFollow, otherPages, removeTile } from "../editor/tiles";
 import { usePluginsStore } from "../stores/plugins";
 import { useDocumentStore } from "../stores/document";
 import { useInspectorStore } from "../stores/inspector";
+import { useScreenStore } from "../stores/screen";
 import type { Tile } from "../types";
 
 const plugins = usePluginsStore();
 const doc = useDocumentStore();
 const insp = useInspectorStore();
+const scr = useScreenStore();
 const props = defineProps<{ tile: Tile }>();
 // A screen's own card and a plugin's tile have no entity of Home Assistant to read or change.
 const entity = computed(() => !props.tile.entity.startsWith("screen.") && !plugins.pluginTileOf(props.tile.entity));
@@ -32,7 +34,7 @@ function inspect() { insp.inspector = { kind: "inspect", entity: props.tile.enti
 <template>
   <UiMenuItem class="tile-rename" icon="pencil-outline" @select="insp.renameTile(tile)">{{ t("editor.naming.rename") }}</UiMenuItem>
   <UiMenuItem v-if="entity" icon="swap-horizontal" @select="change">{{ t("editor.broken.change") }}</UiMenuItem>
-  <UiMenuItem v-if="entity" icon="database-search-outline" @select="inspect">{{ t("editor.common.read_current_data") }}</UiMenuItem>
+  <UiMenuItem v-if="entity && !scr.currentScreen?.virtual" icon="database-search-outline" @select="inspect">{{ t("editor.common.read_current_data") }}</UiMenuItem>
   <template v-if="pages.length">
     <UiMenuSeparator />
     <UiMenuSub class="tile-move" icon="arrow-right" :label="t('editor.menu.move_to')">

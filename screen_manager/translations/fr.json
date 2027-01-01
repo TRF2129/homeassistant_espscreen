@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Cet écran peut verrouiller mais jamais déverrouiller ni ouvrir. Idéal pour un écran dans une entrée, un garage ou une chambre d'enfant."
       },
       "tilt_open": {
-        "label": "Lamelles ouvertes à",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lamelles ouvertes à",
         "100_hint": "Comme dans Home Assistant : 0 % est fermé, 100 % entièrement ouvert.",
         "50_hint": "Pour les stores ouverts à 50 % et fermés à 0 % et à 100 %, dans un sens et dans l'autre, comme le SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "Échec de la commande Home Assistant : {message}",
       "held": "Rien n'a changé chez vous. Activez « Les appuis commandent les appareils » pour le faire vraiment.",
       "virtual": "Aperçu virtuel",
-      "intro": "Créez un écran avec des entités Home Assistant sans associer de matériel. Les aperçus sont enregistrés dans ce navigateur.",
+      "intro": "Concevez un écran avec des entités Home Assistant sans associer de matériel. L’add-on partage les aperçus avec tous les navigateurs connectés.",
       "profile": "Carte / profil",
       "design_only": "Profil d’aperçu uniquement. Cela n’ajoute pas de prise en charge du firmware physique pour cette carte.",
       "override": "Modifier la résolution ou la grille",
@@ -5269,9 +5269,9 @@
       "no_picture": "Pas encore d'image",
       "packet_error": "Le firmware a refusé un paquet d’aperçu : {message}",
       "stopped": "Aperçu du firmware arrêté : {message}",
-      "remove": "L’aperçu et sa disposition enregistrée dans ce navigateur.",
+      "remove": "L’aperçu partagé et sa mise en page enregistrée dans l’add-on.",
       "save": "Enregistrer l’aperçu",
-      "saved": "Enregistré dans ce navigateur",
+      "saved": "Enregistré dans l’add-on",
       "skipped": "L’écran d’aperçu {names} n’a pas pu être chargé et a été ignoré.",
       "not_kept": "Ce navigateur n’a pas pu enregistrer l’écran d’aperçu : son stockage est plein ou bloqué.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Type d’aperçu",
       "kind_ipad": "Préréglages d’écran iPad",
       "kind_board": "Profils de cartes ESP32",
-      "ipad_profile": "Préréglage d’écran iPad"
+      "ipad_profile": "Préréglage d’écran iPad",
+      "shared": "Enregistré dans l’add-on et partagé avec tous les navigateurs connectés. Il s’agit d’un affichage virtuel, pas de matériel associé."
     },
     "dashboard": {
       "title": "Tableau de bord",

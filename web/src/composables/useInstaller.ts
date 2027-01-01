@@ -305,9 +305,11 @@ export function useInstaller() {
     if (mode.value === "virtual") {
       try {
         const { width, height, columns, rows } = previewForm;
-        session.createVirtualScreen(form.friendly_name, { ...previewProfile.value, shape: { ...previewProfile.value.shape, width, height, columns, rows } });
+        const screen = await session.prepareVirtualScreen(form.friendly_name, { ...previewProfile.value, shape: { ...previewProfile.value.shape, width, height, columns, rows } });
+        if (!screen) return;
         ui.toast(t("editor.preview.created", { name: form.friendly_name.trim() }));
-        ui.go("");
+        if (previewProfile.value.group === "ipad") ui.openDashboard(screen.id);
+        else ui.go("");
       } catch (err: any) { status.value = err.message; }
       return;
     }

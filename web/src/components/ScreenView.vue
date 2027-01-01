@@ -253,7 +253,7 @@ useEventListener(document, "keydown", onKey);
         <UiMenuLabel>{{ t("editor.screen_view.menu.group_screen") }}</UiMenuLabel>
         <UiMenuItem id="identify" icon="monitor-eye" :hint="t('editor.screen_view.menu.identify_hint')" :disabled="!scr.canAlert(screen) || !screen.online"
           :title="scr.canAlert(screen) ? '' : t('editor.screen_view.menu.identify_needs')" @select="scr.identify(screen)">{{ t("editor.screen_view.menu.identify") }}</UiMenuItem>
-        <UiMenuItem id="inspect" icon="database-search-outline" @select="inspectAll">{{ t("editor.common.read_current_data") }}</UiMenuItem>
+        <UiMenuItem v-if="!screen.virtual" id="inspect" icon="database-search-outline" @select="inspectAll">{{ t("editor.common.read_current_data") }}</UiMenuItem>
         <UiMenuItem v-if="who.able" id="open-dashboard" icon="monitor-dashboard" :hint="t('editor.dashboard.hint')" @select="closeMenu(); ui.openDashboard(screen.id)">{{ t("editor.dashboard.title") }}</UiMenuItem>
         <UiMenuItem v-if="!screen.virtual" id="report-screen" icon="help-circle-outline" @select="openReport">{{ t("editor.report.button") }}</UiMenuItem>
         <UiMenuItem v-if="updateReady" id="update-screen" icon="update" :hint="screen.update?.target" @select="builds.startUpdate(screen)">{{ t("editor.screen_view.menu.update") }}</UiMenuItem>

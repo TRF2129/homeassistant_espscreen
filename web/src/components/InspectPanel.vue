@@ -22,7 +22,7 @@ const summary = ref<any[] | null>(null);
 const raw = ref(t("editor.inspect.reading"));
 const error = ref("");
 async function load() {
-  if (!scr.selected) return;
+  if (!scr.selected || scr.currentScreen?.virtual) return;
   summary.value = null;
   error.value = "";
   raw.value = t("editor.inspect.fetching");

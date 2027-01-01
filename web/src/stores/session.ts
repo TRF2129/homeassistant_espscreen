@@ -125,11 +125,37 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   // ---- A new preview screen (New screen's preview, app 0.4.32): kept in this browser, and opened ----
-  function createVirtualScreen(name: string, profile: PreviewProfile) {
-    const screen = inv.createVirtualScreen(name, profile);
-    select(screen.id);
+  async function createVirtualScreen(name: string, profile: PreviewProfile) {
+    const screen = await inv.createVirtualScreen(name, profile);
+    await select(screen.id);
     return screen;
   }
+  // Preparation for New screen: ask about the current draft before the new screen exists. The installer persists and
+  // selects it only after confirmation, so cancelling creates nothing and starts no navigation.
+  async function prepareVirtualScreen(name: string, profile: PreviewProfile) {
+    const metadata = inv.virtualMetadata(name, profile);
+    const previous = scr.selected;
+    const previousDocument = JSON.stringify(doc.document) ?? null;
+    const confirmed = doc.dirty ? await askConfirm(t("editor.screen_view.confirm.switch"),
+      { confirm: t("editor.confirm.discard_open"), danger: true }) : true;
+    if (!confirmed) return null;
+    const created = await send<Screen>("virtual-screens", "POST", { metadata });
+    inv.inventory.screens.push(created);
+    // The answer authorized leaving the snapshot that was open then, not edits made while creation was on its way or
+    // another screen selected meanwhile. A clean current draft can still open the created screen normally.
+    if ((!previous || scr.selected === previous) && JSON.stringify(doc.document) === previousDocument) {
+      settings.leaveScreen();
+      drafts.forget(previous);
+      doc.closeDocument();
+      scr.selected = created.id;
+      doc.openDocument(created);
+      await ui.go("");
+    }
+    return useScreenStore().selected === created.id ? created : null;
+  }
+
+
+
 
   // ---- Removing a screen (app 0.2.112): the mirror of New screen ----
   // Home Assistant, the ESPHome profile and everything kept here, in one request. The sidebar says what goes before it
@@ -137,15 +163,20 @@ export const useSessionStore = defineStore("session", () => {
   // went with it. A preview screen goes from this browser's storage, where nothing that was not kept goes either.
   async function removeScreen(screen: Screen) {
     if (scr.removing) return false;
-    if (screen.virtual) {
-      const remaining = inv.inventory.screens.filter((s) => s.id !== screen.id);
-      try { inv.persistVirtualScreens(remaining); } catch (e: any) { ui.toast(e.message); return false; }
-      if (scr.selected === screen.id) forgetOpenScreen();
-      inv.inventory.screens = remaining;
-      ui.toast(t("editor.sidebar.remove.done", { name: screen.name }));
-      return true;
-    }
     scr.removing = screen.id;
+    if (screen.virtual) {
+      try {
+        const revision = screen.metadata_revision;
+        await send(`virtual-screens/${encodeURIComponent(screen.id)}`, "DELETE", { revision });
+        if (scr.selected === screen.id) forgetOpenScreen();
+        drafts.forget(screen.id);
+        inv.inventory.screens = inv.inventory.screens.filter((item) => item.id !== screen.id);
+        ui.toast(t("editor.sidebar.remove.done", { name: screen.name }));
+        await inv.refresh(false);
+        return true;
+      } catch (e: any) { ui.toast(e.message); return false; }
+      finally { scr.removing = null; }
+    }
     try {
       const result = await send<{ name?: string; kept?: string[] }>(`screens/${encodeURIComponent(screen.id)}`, "DELETE");
       const name = result?.name || screen.name;
@@ -197,5 +228,5 @@ export const useSessionStore = defineStore("session", () => {
   }
   onScopeDispose(() => running?.());
 
-  return { select, openTab, goHome, forgetOpenScreen, createVirtualScreen, removeScreen, arrived, start };
+  return { select, openTab, goHome, forgetOpenScreen, createVirtualScreen, prepareVirtualScreen, removeScreen, arrived, start };
 });

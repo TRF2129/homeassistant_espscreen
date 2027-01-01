@@ -14,6 +14,7 @@ import i18n  # noqa: E402  the app's, before another test puts tools/ with its o
 HAS_AIOHTTP = importlib.util.find_spec('aiohttp') is not None
 
 SHAPE = {'width': 480, 'height': 480, 'columns': 2, 'rows': 3, 'board': 'guition'}
+OWNER = 'text.screen'
 
 
 @unittest.skipUnless(HAS_AIOHTTP, 'Run using .venv-portal/bin/python for server tests')
@@ -61,14 +62,14 @@ class Walk(unittest.IsolatedAsyncioTestCase):
         raw = {'title': 'Hall', 'tiles': [{'entity': entity, 'name': '', 'slot': slot} for slot, entity in enumerate(tiles)]}
         if bar:
             raw['header'] = {'items': [{'type': 'clock'}, {'type': 'entity', 'entity': bar, 'content': 'state', 'icon': 'auto', 'show': 'always'}]}
-        answer = await self.client.post('/api/firmware-preview', headers=self.headers, json={'shape': SHAPE, 'layout': migrate_legacy(raw, Grid(2, 3))['layout']})
+        answer = await self.client.post('/api/firmware-preview', headers=self.headers, json={'shape': SHAPE, 'screen': OWNER, 'layout': migrate_legacy(raw, Grid(2, 3))['layout']})
         body = await answer.json()
         self.assertEqual(answer.status, 200, body)
         return body['revision']
 
     async def tap(self, revision, service, data, *, event=False, control=False, status=200):
         answer = await self.client.post('/api/firmware-preview/tap', headers=self.headers, json={
-            'shape': SHAPE, 'revision': revision, 'control': control, 'request': {'service': service, 'data': data, 'call_id': 1, **({'event': True} if event else {})}})
+            'shape': SHAPE, 'screen': OWNER, 'revision': revision, 'control': control, 'request': {'service': service, 'data': data, 'call_id': 1, **({'event': True} if event else {})}})
         self.assertEqual(answer.status, status, await answer.text())
         return await answer.json() if status == 200 else None
 
@@ -103,7 +104,7 @@ class Walk(unittest.IsolatedAsyncioTestCase):
         try:
             for language, title, name in (('ru', 'Кухня 1', 'Свет 2'), ('nl', '\u07ff' * 5 + ' 1', '2')):
                 i18n.SCREENS['language'] = language
-                answer = await self.client.post('/api/firmware-preview', headers=self.headers, json={'shape': SHAPE, 'layout': layout})
+                answer = await self.client.post('/api/firmware-preview', headers=self.headers, json={'shape': SHAPE, 'screen': OWNER, 'layout': layout})
                 body = await answer.json()
                 told = str(body['configuration'] + body['values'])
                 self.assertIn(repr(title), told, language)
@@ -172,6 +173,42 @@ class Walk(unittest.IsolatedAsyncioTestCase):
                      'esphome.screen_robot'}
         self.assertEqual(sorted(asked - set(preview_questions.READS) - set(preview_questions.DOES) - elsewhere), [])
         self.assertGreaterEqual(len(asked & set(preview_questions.READS)), 5)
+
+    async def test_stale_or_borrowed_revision_never_runs_an_action(self):
+        revision = await self.preview('light.a')
+        other = await self.preview('light.a')
+        self.assertNotEqual(revision, other, 'the same owner and layout keeps one revision')
+        for asked_revision, owner in (('aaaaaaaaaaaaaaaa', OWNER), (revision, 'virtual.other'), (other, 'virtual.other')):
+            response = await self.client.post('/api/firmware-preview/tap', headers=self.headers, json={
+                'shape': SHAPE, 'screen': owner, 'revision': asked_revision, 'control': True,
+                'request': {'service': 'light.turn_off', 'data': {'entity_id': 'light.a'}, 'call_id': 1}})
+            self.assertEqual(response.status, 400, await response.text())
+        self.assertEqual(self.calls, [])
+
+    async def test_same_layout_on_two_screens_has_independent_revisions(self):
+        first = await self.preview('light.a')
+        original = self.client.post
+        async def compile_other(*args, **kwargs):
+            kwargs['json'] = {**kwargs['json'], 'screen': 'virtual.other'}
+            return await original(*args, **kwargs)
+        self.client.post = compile_other
+        try:
+            second = await self.preview('light.a')
+        finally:
+            self.client.post = original
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.manager.preview_owners[first], OWNER)
+        self.assertEqual(self.manager.preview_owners[second], 'virtual.other')
+        self.assertEqual(self.manager.preview_layouts[first], self.manager.preview_layouts[second])
+
+    async def test_direct_action_still_checks_target_and_service(self):
+        revision = await self.preview('light.a')
+        told = await self.tap(revision, 'light.turn_off', {'entity_id': 'light.a'}, control=True)
+        self.assertTrue(told['done'])
+        self.assertEqual(self.calls, [('light.turn_off', {'entity_id': 'light.a'})])
+        await self.tap(revision, 'light.turn_off', {'entity_id': 'light.gone'}, control=True, status=400)
+        await self.tap(revision, 'switch.turn_off', {'entity_id': 'light.a'}, control=True, status=400)
+        self.assertEqual(len(self.calls), 1)
 
     async def test_a_request_that_is_not_the_firmwares_is_refused(self):
         revision = await self.preview('light.a')

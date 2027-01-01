@@ -5,7 +5,9 @@ import type { Screen } from "../../src/types";
 
 /** The glass of a 4-inch panel, or what a test says of it (FirmwarePreview's `glass`). */
 export const glassWith = (own: Partial<Glass> = {}): Glass => ({ width: 480, height: 480, columns: 3, rows: 3, board: "guition", dpi: 170, look: "standard",
-  pictures: true, inks: 0, dark: false, pluginsOf: undefined as unknown as Screen, values: {}, ...own });
+  pictures: true, inks: 0, dark: false,
+  pluginsOf: { id: "text.hall", name: "Hall", online: true, layout: { title: "Hall", tiles: [] } } as Screen,
+  values: {}, ...own });
 
 /** The preview's files as `npm run dev` serves them, not packed (src/wasm/load.ts unpack), and a browser that compiles them. */
 export function serveFirmware() {

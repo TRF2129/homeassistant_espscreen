@@ -87,7 +87,7 @@ describe("a finger on the Preview's glass", () => {
     told = { done: true, messages: [{ op: "history", entity: "sensor.b", view: 4 }] };
     actions.push({ service: "esphome.screen_history", event: true, call_id: 7, data: { entity: "sensor.b", hours: "24", view: "4" } });
     await step();
-    expect(taps()).toEqual([{ control: false, revision: REV, shape: { width: 480, height: 480, columns: 3, rows: 3, board: "guition" },
+    expect(taps()).toEqual([{ control: false, revision: REV, screen: "text.hall", shape: { width: 480, height: 480, columns: 3, rows: 3, board: "guition", dpi: 170, look: "standard", inks: 0 },
       request: { service: "esphome.screen_history", event: true, call_id: 7, data: { entity: "sensor.b", hours: "24", view: "4" } } }]);
     expect(answered()).toEqual([[7, 1, ""]]);
     expect(heard().at(-1)).toMatchObject({ op: "history", view: 4, rev: REV });
@@ -117,6 +117,29 @@ describe("a finger on the Preview's glass", () => {
     expect(answered()).toEqual([[3, 1, ""], [4, 0, "No such lamp"]]);
     expect(shown!.emitted("refusal")).toEqual([["No such lamp"]]);
     expect(shown!.emitted("held")).toBeUndefined();
+  });
+
+  it("keeps the permission from tap time and drops queued taps after disposal", async () => {
+    await open();
+    let release!: () => void;
+    const first = new Promise<void>((resolve) => { release = resolve; });
+    vi.mocked(send).mockImplementation(async (path) => {
+      if (path === "firmware-preview/tap") { await first; return { done: false, messages: [] } as any; }
+      return {} as any;
+    });
+    actions.push({ service: "light.turn_off", call_id: 1, data: { entity_id: "light.a" } });
+    await step();
+    actions.push({ service: "light.turn_on", call_id: 2, data: { entity_id: "light.a" } });
+    await step();
+    await shown!.setProps({ walk: { control: true } });
+    release();
+    await flushPromises();
+    expect(taps().map((tap) => tap.control)).toEqual([false, false]);
+
+    shown!.unmount(); shown = undefined;
+    actions.push({ service: "light.turn_off", call_id: 3, data: { entity_id: "light.a" } });
+    await step();
+    expect(taps()).toHaveLength(2);
   });
 
   it("changes a setting of the screen only with control, and leaves the clock to the pages", async () => {

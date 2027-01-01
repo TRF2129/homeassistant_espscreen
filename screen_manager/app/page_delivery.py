@@ -46,7 +46,7 @@ def bounded(message):
     return message
 
 
-def configuration(record, region, bar=(), sections=False, alarms=None):
+def configuration(record, region, bar=(), sections=False, alarms=None, preview=None):
     """Editor workspace and legacy device settings never change this revision. The tiles of the top bar a screen gets do
     (`bar`, core.BAR_CARDS_FEATURE): a screen that starts to take them gets the layout again with them. So do an alarm's
     choices from the Events page (`alarms`, alarm_screens: its code length and whether this screen wakes for it), which
@@ -58,7 +58,8 @@ def configuration(record, region, bar=(), sections=False, alarms=None):
     places = sections > 1 and any("place" in section for page in pages for section in sections_of(page))
     return fingerprint({"layout": record["layout"], "grid": record["sourceGrid"], "region": region,
                         **({"bar": [tile["entity"] for tile in bar]} if bar else {}), **({"sections": 2 if places else True} if drawn else {}),
-                        **({"alarms": alarms} if alarms else {})})
+                        **({"alarms": alarms} if alarms else {}),
+                        **({"preview": preview} if preview else {})})
 
 
 def appearance_configuration(record, region, initial_tiles):
@@ -194,14 +195,14 @@ def bar_value_messages(bars, previous, stride=FIRMWARE_MAX_BAR_ITEMS):
     return [*replacements, *grouped.values()]
 
 
-def prepare(inbox, record, region, values, bars, bar=(), sections=False, sums=None, alarms=None):
+def prepare(inbox, record, region, values, bars, bar=(), sections=False, sums=None, alarms=None, preview=None):
     """Compile and bound the entire transaction before persistence or delivery.
 
     Initial states are supplied by the caller so this pure boundary has no HA
     side effects. The real delivery also checks refreshed values here. `bar`:
     the tiles of the top bar for a screen that takes them, after every other.
     """
-    revision = configuration(record, region, bar, alarms=alarms)
+    revision = configuration(record, region, bar, alarms=alarms, preview=preview)
     tiles = compile_tiles(record["layout"], grid_of_record(record)) + list(bar)
     pages = record["layout"]["pages"]
     if len(values) != len(tiles) or len(bars) != len(pages):

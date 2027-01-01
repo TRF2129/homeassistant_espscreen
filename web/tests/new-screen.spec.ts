@@ -2,11 +2,17 @@
 // screen needs, the cable asked before any port, and the installation followed until Home Assistant has the screen
 // working. What it sends is the profile it always sent (model/installer.ts profileRequest).
 import { readFileSync } from "node:fs";
+import { fakeVirtualApi } from "./helpers/virtual-api";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import InstallerView from "../src/components/InstallerView.vue";
 import { t } from "../src/i18n";
 import { useInventoryStore } from "../src/stores/inventory";
+import { useDocumentStore } from "../src/stores/document";
+import { useScreenStore } from "../src/stores/screen";
+import { useSessionStore } from "../src/stores/session";
+import { customPreview } from "../src/model/preview";
+import { answer, question } from "../src/composables/useConfirm";
 import type { Unfinished } from "../src/model/unfinished";
 import type { Inventory } from "../src/types";
 
@@ -25,10 +31,12 @@ const flush = async () => { for (let i = 0; i < 4; i++) await Promise.resolve();
 type Addon = { ports?: string[]; wifi?: any; job?: any; suggested?: any[]; taken?: any; shops?: any[]; areas?: any[]; prebuilt?: any; profiles?: any[] };
 function addon({ ports = [ESP], wifi = { state: "ready", missing: [] }, job = null, suggested = [], taken = { nodes: [], prefixes: [] }, shops = [], areas = [], prebuilt = { state: "off" }, profiles = [] }: Addon = {}) {
   const calls: { url: string; method: string; body?: any }[] = [];
+  const shared = fakeVirtualApi();
   const pending: Unfinished = { file: "hall.yaml", friendly: "Hall", node: "hall", installed: true, seen: false };
   vi.stubGlobal("fetch", vi.fn((url: string, options: any = {}) => {
     const method = options.method || "GET", path = String(url);
     calls.push({ url: path, method, body: options.body ? JSON.parse(options.body) : undefined });
+    if (path.includes("api/virtual-screens")) return shared.api.fetch(url, options);
     const asked = calls.some((c) => c.url.endsWith("firmware/profiles"));
     if (path.endsWith("api/firmware")) return Promise.resolve({ ok: true, json: () => Promise.resolve({ available: true, ports, profiles, logs: [], wifi, boards: BOARD_CHOICES, taken, areas, job: asked ? job : null }) });
     if (/firmware\/builds\/\d+\/log$/.test(path)) return Promise.resolve({ ok: true, json: () => Promise.resolve({ build: job, logs: [] }) });
@@ -101,6 +109,7 @@ describe("New screen, one question a step", () => {
   });
 
   it("defaults the iPad route to mini 1 and keeps tablet presets separate from ESP32 profiles", async () => {
+    useDocumentStore().closeDocument();
     const { view } = await open();
     await view.find("#ipad-dashboard").trigger("click");
     await flush();
@@ -115,6 +124,35 @@ describe("New screen, one question a step", () => {
     expect(screens).toHaveLength(1);
     expect(screens[0]).toMatchObject({ name: "Wall iPad", virtual: true, board: "virtual720", orientation: "landscape" });
     expect(screens[0].shape).toMatchObject({ width: 1024, height: 768, columns: 4, rows: 6 });
+    expect(window.location.hash).toContain("#/dashboard/");
+  });
+
+  it("creates nothing on cancel and opens only the confirmed iPad dashboard", async () => {
+    const { view } = await open();
+    const existing = await useSessionStore().createVirtualScreen("Existing", customPreview);
+    const doc = useDocumentStore();
+    doc.document = { ...doc.document!, title: "Unsaved" } as any;
+    expect(doc.dirty).toBe(true);
+    await view.find("#ipad-dashboard").trigger("click");
+    await view.find("#virtual-name").setValue("Confirmed iPad");
+    await view.find("#install-form").trigger("submit");
+    await flush();
+    expect(question.value).not.toBeNull();
+    answer(false);
+    await flush();
+    expect(useInventoryStore().inventory.screens.map((screen) => screen.name)).toEqual(["Existing"]);
+    expect(useScreenStore().selected).toBe(existing.id);
+    expect(window.location.hash).not.toContain("#/dashboard/");
+
+    await view.find("#install-form").trigger("submit");
+    await flush();
+    expect(question.value).not.toBeNull();
+    answer(true);
+    await flush();
+    const screens = useInventoryStore().inventory.screens;
+    expect(screens.map((screen) => screen.name)).toEqual(["Existing", "Confirmed iPad"]);
+    expect(useScreenStore().selected).toBe(screens[1].id);
+    expect(window.location.hash).toContain("#/dashboard/");
   });
 
   it("offers the screens the website has a shop link for under the recommended boards, and nothing without one", async () => {

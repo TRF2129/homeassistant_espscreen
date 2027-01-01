@@ -2,8 +2,10 @@
 // the open one closing without a question; a new preview screen opened; what follows from a new inventory, in its order;
 // and its start, which starts everything once and stops it again.
 import { describe, expect, it, beforeEach } from "vitest";
+import { fakeVirtualApi } from "../helpers/virtual-api";
 import { i18n } from "../../src/i18n";
 import { customPreview } from "../../src/model/preview";
+import { clone } from "../../src/model/pages";
 import { useBuildsStore } from "../../src/stores/builds";
 import { useScreenStore } from "../../src/stores/screen";
 import { useSessionStore } from "../../src/stores/session";
@@ -19,7 +21,8 @@ import { useDocumentStore } from "../../src/stores/document";
 import { useInspectorStore } from "../../src/stores/inspector";
 
 let insp: ReturnType<typeof useInspectorStore>;
-beforeEach(() => { insp = useInspectorStore(); });
+beforeEach(() => {
+  insp = useInspectorStore(); });
 
 let doc: ReturnType<typeof useDocumentStore>;
 beforeEach(() => { doc = useDocumentStore(); });
@@ -29,7 +32,7 @@ const screen = (id: string, tiles: { entity: string; name: string; slot: number 
   screenFixture({ id, name: id, online: true, firmware: "0.53.0", layout: { title: id, tiles } } as unknown as Screen);
 const inventory = (...screens: Screen[]) => ({ connected: true, screens, entities: [] }) as unknown as Inventory;
 // What opening a screen asks the add-on for: the states and capabilities of its tiles, its top bar's previews.
-const api = (extra: Record<string, Routed> = {}) => fakeApi({ states: { states: {} }, capabilities: { capabilities: {} }, "POST header-preview": { items: [] }, ...extra });
+const api = (extra: Record<string, Routed> = {}) => fakeVirtualApi(fakeApi({ states: { states: {} }, capabilities: { capabilities: {} }, "POST header-preview": { items: [] }, ...extra })).api;
 
 describe("the address (router.ts)", () => {
   it("opens the screen the address names once the inventory has been read, and sends an unknown one home", async () => {
@@ -135,10 +138,46 @@ describe("opening a screen", () => {
     expect([useScreenStore().selected, doc.dirty, ui.route]).toEqual([null, false, ""]);
   });
 
-  it("opens a new preview screen at once", () => {
+  it("keeps the current draft when creating a shared preview fails", async () => {
+    const add = api();
+    add.on("POST virtual-screens", failure(503, "Add-on unavailable"));
+    const hall = screen("hall", [{ entity: "light.a", name: "Lamp", slot: 0 }]);
+    useInventoryStore().inventory = inventory(hall);
+    const session = useSessionStore();
+    session.select("hall");
+    await addTile("light.b");
+    const before = clone(doc.document);
+    const grid = clone(doc.documentGrid);
+    answerDialogs(true);
+    await expect(session.prepareVirtualScreen("New preview", customPreview)).rejects.toThrow("Add-on unavailable");
+    expect(useScreenStore().selected).toBe("hall");
+    expect(doc.document).toEqual(before);
+    expect(doc.documentGrid).toEqual(grid);
+    expect(doc.dirty).toBe(true);
+  });
+
+  it("does not discard newer edits made while creation is on its way", async () => {
+    const add = api();
+    const held = add.defer("POST virtual-screens");
+    const hall = screen("hall", [{ entity: "light.a", name: "Lamp", slot: 0 }]);
+    useInventoryStore().inventory = inventory(hall);
+    const session = useSessionStore();
+    session.select("hall");
+    await addTile("light.b");
+    answerDialogs(true);
+    const creating = session.prepareVirtualScreen("New preview", customPreview);
+    await addTile("light.a");
+    const before = clone(doc.document);
+    held.resolve();
+    await creating;
+    expect(doc.document).toEqual(before);
+    expect(doc.dirty).toBe(true);
+  });
+
+  it("opens a new preview screen at once", async () => {
     api();
     useInventoryStore().inventory = inventory(screen("hall"));
-    const preview = useSessionStore().createVirtualScreen("Desk preview", customPreview);
+    const preview = await useSessionStore().createVirtualScreen("Desk preview", customPreview);
     expect(useScreenStore().selected).toBe(preview.id);
     expect(doc.document?.title).toBe("Desk preview");
   });
@@ -166,6 +205,26 @@ describe("removing a screen", () => {
     expect(useUiStore().notice?.message).toBe(t("editor.sidebar.remove.done", { name: "Hall screen" }));
     expect(add.calls.filter((r) => r.path.startsWith("inventory")).map((r) => r.path)).toEqual(["inventory"]);
     expect(add.asked("GET inventory")[0].query.get("light")).toBe("1");
+  });
+
+  it("serializes virtual removals and keeps a screen added during deletion", async () => {
+    const { api, screens, view } = fakeVirtualApi();
+    api.on("GET inventory", () => ({ connected: true, screens: [...screens.values()].map(view), entities: [] }));
+    const first = await useSessionStore().createVirtualScreen("First", customPreview);
+    const second = await useSessionStore().createVirtualScreen("Second", customPreview);
+    const session = useSessionStore();
+    const held = api.defer("DELETE virtual-screens/:id");
+    const removing = session.removeScreen(first);
+    expect(useScreenStore().removing).toBe(first.id);
+    expect(await session.removeScreen(second)).toBe(false);
+    const third = await session.createVirtualScreen("Third", customPreview);
+    held.resolve();
+    expect(await removing).toBe(true);
+    expect(screens.has(first.id)).toBe(false);
+    expect(screens.has(second.id)).toBe(true);
+    expect(screens.has(third.id)).toBe(true);
+    expect(useInventoryStore().inventory.screens.some((item) => item.id === third.id)).toBe(true);
+    expect(useScreenStore().removing).toBeNull();
   });
 
   it("keeps a screen the add-on refused to remove, open as it was", async () => {

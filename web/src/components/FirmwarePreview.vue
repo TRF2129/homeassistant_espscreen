@@ -150,7 +150,10 @@ function fail(message: string, last = false) {
   emit("failed", message, last);
 }
 
-const shapeOf = () => ({ width: props.glass.width, height: props.glass.height, columns: props.glass.columns, rows: props.glass.rows, ...(props.glass.board ? { board: props.glass.board } : {}) });
+const shapeOf = () => ({
+  width: props.glass.width, height: props.glass.height, columns: props.glass.columns, rows: props.glass.rows,
+  dpi: props.glass.dpi, look: props.glass.look, board: props.glass.board, inks: props.glass.inks,
+});
 
 async function receive() {
   const document = layout();
@@ -166,6 +169,7 @@ async function receive() {
   try {
     const result = await send<{ refused?: Record<number, string>; revision: string; follows?: string[]; configuration: Record<string, unknown>[]; values: Record<string, unknown>[] }>("firmware-preview", "POST", {
       shape: shapeOf(),
+      screen: props.glass.pluginsOf.id,
       layout: document,
       ...(props.manual ? { cards: true } : {}),
       ...(props.examples?.length ? { examples: props.examples } : {}),
@@ -329,7 +333,7 @@ defineExpose({ capture });
 // The finger on the glass and what its taps ask for (useWalk).
 const walking = useWalk({
   walk: () => props.walk, screen: () => props.glass.pluginsOf, module: () => (disposed ? null : module), size: () => props.glass, awake: () => awake.value,
-  title: () => layout()?.title || "", time, question: () => ({ shape: shapeOf(), revision: lastLayout }),
+  title: () => layout()?.title || "", time, question: () => ({ shape: shapeOf(), revision: lastLayout, screen: props.glass.pluginsOf.id }),
   tell: (message, revision) => { if (session && revision === lastLayout) session.deliver(message, revision); },
   again: (all) => { if (all) lastMessages.clear(); void receive(); },
   held: () => emit("held"), failed: (message) => emit("refusal", message),
@@ -388,7 +392,8 @@ async function askImage(request: Record<string, unknown>) {
   try {
     if (disposed || asked !== lastLayout) return;
     const packet = await send<Record<string, unknown>>('firmware-preview/image', 'POST', {
-      request, shape: { width: props.glass.width, height: props.glass.height, dpi: props.glass.dpi, ...(props.glass.inks ? { inks: props.glass.inks } : {}) },
+      request, screen: props.glass.pluginsOf.id,
+      shape: shapeOf(),
     }, { signal: wait.signal });
     // The real decoder also guards the image view counter. Keep an old
     // layout/session response out of the current protocol sequence.

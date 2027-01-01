@@ -47,8 +47,9 @@ const view = computed(() => {
   if (ui.route === "#firmware") return FirmwareView;
   if (ui.route === "#events") return EventsView;
   if (ui.route === "#override") return OverrideView;
-  if (ui.route === "#report") return ReportPanel;
-  if (ui.route === "#icons") return ScreenIconsPanel;
+  const routedScreen = inv.inventory.screens.find((screen) => screen.id === (ui.reportScreen || ui.iconsScreen));
+  if (ui.route === "#report") return routedScreen && !routedScreen.virtual ? ReportPanel : EmptyState;
+  if (ui.route === "#icons") return routedScreen && !routedScreen.virtual ? ScreenIconsPanel : EmptyState;
   if (ui.route === "#plugins" && plugins.pluginsEnabled) return PluginsView;
   // Nothing chosen is the overview of every screen (app 0.4.0); a house without screens starts with the first.
   if (scr.currentScreen && doc.layout) return ScreenView;

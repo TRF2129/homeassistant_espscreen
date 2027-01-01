@@ -30,6 +30,7 @@ from manager.settings import Settings
 from manager.tiles import Tiles
 from manager.todos import Todos
 from manager.vacuums import Vacuums
+from virtual_screens import VirtualScreens
 
 
 class Manager(Builds, Previews, Grids, Screens, Pairing, Registry, Settings, Layouts, Delivery, Tiles, Calendars, Todos,
@@ -60,6 +61,7 @@ class Manager(Builds, Previews, Grids, Screens, Pairing, Registry, Settings, Lay
         self.boot_doorbells()
         self.boot_calls()
         self.boot_actions()
+        self.virtual_screens = VirtualScreens(self.path.parent / 'virtual-screens.json')
         self.boot_layouts()
 
     def notify(self):

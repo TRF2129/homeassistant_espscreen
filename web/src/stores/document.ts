@@ -8,7 +8,7 @@
 import { useEventListener, useTimeoutFn } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed, markRaw, onScopeDispose, ref, shallowRef, toRef } from "vue";
-import { getJson, send } from "../api";
+import { ApiError, getJson, send } from "../api";
 import { answered } from "../model/within";
 import { t } from "../i18n";
 import { useClock } from "../composables/useClock";
@@ -380,7 +380,8 @@ export const useDocumentStore = defineStore("document", () => {
       if (document.value?.pages.some((item) => item.id === page)) selectedPageId.value = page;
       if (document.value?.pages.some((item) => item.id === focused)) focusedPageId.value = focused;
       selectedTileId.value = tile && layout.value?.tiles.some((item) => item.id === tile) ? tile : null;
-    } else if (record?.format === "pages-v2" && record.workspace && !workspaceDirty.value) {
+    } else if (record?.format === "pages-v2" && record.workspace && !workspaceDirty.value &&
+      record.workspace.revision !== workspace.value.revision) {
       workspace.value = pages.clone(record.workspace);
     } else if (!documentGrid.value && screen.source_grid && !dirty.value) loadDocument(screen);
   }
@@ -431,12 +432,8 @@ export const useDocumentStore = defineStore("document", () => {
   }
   async function putWorkspace(id: string, revision: string, positions: PageWorkspace): Promise<PageWorkspace> {
     const screen = inv.inventory.screens.find((item) => item.id === id);
-    if (screen?.virtual && screen.page_document?.format === "pages-v2") {
-      const kept = { ...pages.clone(positions), revision: pages.instanceId() };
-      const updated = { ...screen, page_document: { ...screen.page_document, workspace: kept } };
-      inv.persistVirtualScreens(inv.inventory.screens.map((item) => item.id === id ? updated : item));
-      Object.assign(screen, updated);
-      return kept;
+    if (screen?.virtual) {
+      return send<PageWorkspace>(`virtual-screens/${encodeURIComponent(id)}/workspace`, "PUT", { revision, workspace: positions });
     }
     return send<PageWorkspace>(`screens/${encodeURIComponent(id)}/workspace`, "PUT", { revision, workspace: positions });
   }
@@ -450,11 +447,21 @@ export const useDocumentStore = defineStore("document", () => {
     try {
       const answer = await putWorkspace(screen, revision, sent);
       if (scr.selected === screen && selectionEpoch === epoch) {
-        workspace.value.revision = answer.revision;
-        workspaceDirty.value = JSON.stringify(workspace.value.positions) !== JSON.stringify(answer.positions);
+        // A response for the positions just sent may arrive after another local move. It updates only that sent
+        // revision; it never replaces a newer local map or marks that newer edit clean.
+        if (JSON.stringify(workspace.value.positions) === JSON.stringify(sent.positions)) {
+          workspace.value.revision = answer.revision;
+          workspaceDirty.value = JSON.stringify(workspace.value.positions) !== JSON.stringify(answer.positions);
+        } else workspace.value.revision = answer.revision;
         if (workspaceDirty.value) scheduleWorkspaceSave();
       }
-    } catch (error: any) { ui.toast(error.message); }
+    } catch (error: any) {
+      if (error instanceof ApiError && error.status === 409 && scr.selected === screen && selectionEpoch === epoch) {
+        conflict.value = true;
+        void inv.refresh(false);
+      }
+      ui.toast(error.message);
+    }
     finally {
       mapFlight = false;
       // A timer for a newly selected screen may have fired while the old request was pending. It still deserves its own
@@ -470,7 +477,9 @@ export const useDocumentStore = defineStore("document", () => {
     committedGrid.value = pages.clone(record.sourceGrid);
     if (record.workspace) {
       workspace.value.revision = record.workspace.revision;
-      if (!submittedWorkspace || JSON.stringify(workspace.value.positions) === JSON.stringify(submittedWorkspace.positions)) {
+      // No workspace was submitted with this layout save: only its revision came back. Positions edited while the
+      // request was in flight are still local and unsent, and must not be replaced by the older server positions.
+      if (submittedWorkspace && JSON.stringify(workspace.value.positions) === JSON.stringify(submittedWorkspace.positions)) {
         workspace.value.positions = pages.clone(record.workspace.positions); workspaceDirty.value = false;
       }
     }
@@ -481,20 +490,6 @@ export const useDocumentStore = defineStore("document", () => {
   async function save() {
     const screen = scr.selected, open = scr.currentScreen;
     if (busy.value || !document.value || !screen || !documentGrid.value) return;
-    if (open?.virtual) {
-      try {
-        const kept = pages.clone(pages.validatePages(document.value, screenGridOf(documentGrid.value)));
-        const record: PageDocument = { format: "pages-v2", revision: pages.instanceId(), layout: kept,
-          sourceGrid: pages.clone(documentGrid.value), workspace: { ...pages.clone(workspace.value), revision: pages.instanceId() } };
-        const updated = { ...open, page_document: record, source_grid: record.sourceGrid,
-          layout: pages.projectLayout(kept, record.sourceGrid) };
-        inv.persistVirtualScreens(inv.inventory.screens.map((item) => item.id === open.id ? updated : item));
-        Object.assign(open, updated);
-        acceptSave(record, kept, record.workspace, edits);
-        ui.toast(t("editor.preview.saved"));
-      } catch (error: any) { ui.toast(error.message); }
-      return;
-    }
     busy.value = true;
     const sent = edits, selection = selectionEpoch, submitted = pages.clone(document.value), submittedGrid = pages.clone(documentGrid.value);
     const positions = workspaceDirty.value ? pages.clone(workspace.value) : undefined;
@@ -507,11 +502,17 @@ export const useDocumentStore = defineStore("document", () => {
     try {
       // The app answers a save at once (the screen gets it afterwards). One it never answers, as when the app restarts
       // under the page, is given up: without that the button turned for as long as the page stood (model/within.ts).
-      const result = await answered(SAVE_WAIT, (signal) => send<{ saved: boolean; document: PageDocument }>(`screens/${encodeURIComponent(screen)}`, "PUT", request, { signal }));
+      const endpoint = open?.virtual ? `virtual-screens/${encodeURIComponent(screen)}/layout` : `screens/${encodeURIComponent(screen)}`;
+      const result = await answered(SAVE_WAIT, (signal) => send<{ saved: boolean; document: PageDocument }>(endpoint, "PUT", request, { signal }));
       if (scr.selected === screen && selection === selectionEpoch) { committedUpright.value = submittedUpright; acceptSave(result.document, submitted, positions, sent); }
       else ui.toast(t("editor.screen_view.saved.other", { name: inv.inventory.screens.find((s) => s.id === screen)?.name || screen }));
       await inv.refresh(false);
     } catch (error: any) {
+      if (error instanceof ApiError && error.status === 409 && scr.selected === screen && selection === selectionEpoch) {
+        conflict.value = true;
+        ui.toast(error.message);
+        return;
+      }
       // A lost HTTP answer does not prove the save failed. Read the authoritative revision before another attempt; edits
       // made meanwhile remain the draft.
       try {
@@ -549,7 +550,11 @@ export const useDocumentStore = defineStore("document", () => {
     workspace.value.revision = record.workspace?.revision || "";
     committedLayout.value = pages.clone(record.layout);
     committedGrid.value = pages.clone(record.sourceGrid);
-    await save();
+    conflict.value = false;
+    if (workspaceDirty.value) {
+      clearTimeout(mapTimer);
+      await saveWorkspace();
+    } else await save();
   }
 
   // ---- A draft from elsewhere: kept in this browser, or another tab's (stores/drafts.ts) ----
@@ -580,7 +585,7 @@ export const useDocumentStore = defineStore("document", () => {
   // Resolved against a fresh server revision; failed requests always retain the draft.
   async function dismissMigrationNote() {
     const screen = scr.currentScreen, record = screen?.page_document;
-    if (!screen || record?.format !== "pages-v2") return;
+    if (!screen || screen.virtual || record?.format !== "pages-v2") return;
     try {
       await send(`screens/${encodeURIComponent(screen.id)}/migration/dismiss`, "POST", { revision: record.revision });
       await inv.refresh(false);
@@ -588,7 +593,7 @@ export const useDocumentStore = defineStore("document", () => {
   }
   async function startFreshLayout() {
     const screen = scr.currentScreen, record = screen?.page_document;
-    if (!screen || record?.format !== "legacy-v1" || !(await askConfirm(t("editor.pages.start_fresh_confirm"), { confirm: t("editor.confirm.start_fresh"), danger: true }))) return;
+    if (!screen || screen.virtual || record?.format !== "legacy-v1" || !(await askConfirm(t("editor.pages.start_fresh_confirm"), { confirm: t("editor.confirm.start_fresh"), danger: true }))) return;
     try {
       await send(`screens/${encodeURIComponent(screen.id)}/migration/reset`, "POST", { revision: record.migrationRevision });
       await inv.refresh(false);

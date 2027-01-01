@@ -3244,9 +3244,9 @@
         "lock_only_hint": "Ten ekran może blokować, ale nigdy nie odblokuje ani nie otworzy. Dobre dla ekranu w przedsionku, garażu lub pokoju dziecka."
       },
       "tilt_open": {
-        "label": "Lamele otwarte przy",
-        "100": "100 %",
         "50": "50 %",
+        "100": "100 %",
+        "label": "Lamele otwarte przy",
         "100_hint": "Jak w Home Assistant: 0 % to zamknięte, 100 % całkiem otwarte.",
         "50_hint": "Dla żaluzji otwartych przy 50 % i zamkniętych przy 0 % i 100 %, w jedną i w drugą stronę, jak SwitchBot Blind Tilt."
       },
@@ -5251,7 +5251,7 @@
       "action_error": "Polecenie Home Assistant nie powiodło się: {message}",
       "held": "W domu nic się nie zmieniło. Włącz „Dotknięcia sterują urządzeniami”, aby zrobić to naprawdę.",
       "virtual": "Podgląd wirtualny",
-      "intro": "Zaprojektuj ekran z encjami Home Assistant bez parowania sprzętu. Podglądy są zapisywane w tej przeglądarce.",
+      "intro": "Zaprojektuj ekran za pomocą encji Home Assistant bez parowania sprzętu. Dodatek udostępnia podglądy wszystkim połączonym przeglądarkom.",
       "profile": "Płytka / profil",
       "design_only": "Tylko profil podglądu. Nie dodaje obsługi firmware dla fizycznej płytki.",
       "override": "Zmień rozdzielczość lub siatkę",
@@ -5269,9 +5269,9 @@
       "no_picture": "Jeszcze bez obrazu",
       "packet_error": "Firmware odrzuciło pakiet podglądu: {message}",
       "stopped": "Podgląd firmware zatrzymany: {message}",
-      "remove": "Podgląd i jego układ zapisany w tej przeglądarce.",
+      "remove": "Współdzielony podgląd i zapisany układ w dodatku.",
       "save": "Zapisz podgląd",
-      "saved": "Zapisano w tej przeglądarce",
+      "saved": "Zapisano w dodatku",
       "skipped": "Nie udało się wczytać ekranu podglądu {names}; został pominięty.",
       "not_kept": "Ta przeglądarka nie mogła zapisać ekranu podglądu: jej pamięć jest pełna lub zablokowana.",
       "loading": {
@@ -5280,7 +5280,8 @@
       "kind": "Typ podglądu",
       "kind_ipad": "Presety ekranu iPada",
       "kind_board": "Profile płytek ESP32",
-      "ipad_profile": "Preset ekranu iPada"
+      "ipad_profile": "Preset ekranu iPada",
+      "shared": "Zapisano w dodatku i udostępniono wszystkim połączonym przeglądarkom. To wirtualny ekran, a nie sparowany sprzęt."
     },
     "dashboard": {
       "title": "Pulpit",

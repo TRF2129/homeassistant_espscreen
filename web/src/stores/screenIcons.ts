@@ -4,6 +4,7 @@
 import { computed, ref, watch } from "vue";
 import { defineStore } from "pinia";
 import { getJson, send } from "../api";
+import { useInventoryStore } from "./inventory";
 import { useScreenStore } from "./screen";
 import { useUiStore } from "./ui";
 
@@ -20,10 +21,15 @@ const labelOf = (name: string) => name.replaceAll("-", " ");
 
 export const useScreenIconsStore = defineStore("screenIcons", () => {
   const scr = useScreenStore();
+  const inv = useInventoryStore();
   const ui = useUiStore();
   const view = ref<ScreenIconsView | null>(null);
   const table = ref<Record<string, IconRow> | null>(null);
-  const screenId = computed(() => ui.iconsScreen || scr.selected || "");
+  const screenId = computed(() => {
+    const id = ui.iconsScreen || scr.selected || "";
+    const screen = inv.inventory.screens.find((item) => item.id === id);
+    return screen && !screen.virtual ? id : "";
+  });
   const path = (id: string) => `screens/${encodeURIComponent(id)}/icons`;
 
   async function load(id = screenId.value) {
@@ -48,6 +54,7 @@ export const useScreenIconsStore = defineStore("screenIcons", () => {
     : []);
 
   async function setList(names: string[]) {
+    if (!screenId.value) return;
     try { view.value = await send<ScreenIconsView>(path(screenId.value), "PUT", { icons: names }); }
     catch (error: any) { ui.toast(error.message); }
   }
@@ -56,6 +63,7 @@ export const useScreenIconsStore = defineStore("screenIcons", () => {
 
   /** The file for a screen built from its own YAML, null for a build that went into the line. */
   async function build(): Promise<OwnYaml | null> {
+    if (!screenId.value) return null;
     try {
       const outcome = await send<(OwnYaml | { queued: number }) & { view: ScreenIconsView }>(`${path(screenId.value)}/build`, "POST");
       view.value = outcome.view;
@@ -63,6 +71,7 @@ export const useScreenIconsStore = defineStore("screenIcons", () => {
     } catch (error: any) { ui.toast(error.message); return null; }
   }
   async function everywhere(): Promise<EverywhereResult | null> {
+    if (!screenId.value) return null;
     try {
       const outcome = await send<EverywhereResult>(`${path(screenId.value)}/everywhere`, "POST");
       view.value = outcome.view;

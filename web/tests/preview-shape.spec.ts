@@ -79,6 +79,11 @@ describe("a preview screen kept in this browser", () => {
     expect(previewGrids(shape, "landscape")?.upright).toBe(false);
     expect(previewGrids(customPreview.shape, "landscape")).toBeNull();
   });
+  it("keeps a previously valid large saved canvas readable", () => {
+    const legacy = stored({ shape: { ...customPreview.shape, width: 2560, height: 2560 } });
+    expect(usablePreview(legacy)).toBe(true);
+  });
+
   it("reads one that still reads, and leaves out one that does not, without throwing", () => {
     expect(usablePreview(stored())).toBe(true);
     expect(usablePreview(stored({ id: "hall" }))).toBe(false);

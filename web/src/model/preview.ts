@@ -9,6 +9,7 @@ export type PreviewProfile = { key: string; board: string; name: string; orienta
  * old 2560-pixel side limit; 3072 still bounds a custom canvas and its RGBA drawing buffers. */
 export const PREVIEW_SIDE_MAX = 3072;
 export const PREVIEW_PIXELS_MAX = 6 * 1024 * 1024;
+export const PREVIEW_LEGACY_SIDE_MAX = 2560;
 
 /** Apple iPad displays as virtual design canvases, not physical Tessera boards. Each display class has both ways up.
  * Names list the models that share the panel. Density is the nearest font profile the renderer carries; the physical
@@ -60,12 +61,26 @@ export const profileOf = ({ board, dpi, look }: GlassKind) => {
   return fitting.find((profile) => (profile.boards as string[]).includes(board ?? "")) ?? fitting[0];
 };
 
-export function validPreviewShape(shape: ScreenShape): boolean {
+function validPreviewDimensions(shape: ScreenShape, pixelCap: number): boolean {
   return [shape.width, shape.height].every(n => Number.isInteger(n) && n >= 160 && n <= PREVIEW_SIDE_MAX)
     && [shape.columns, shape.rows].every(n => Number.isInteger(n) && n >= 1 && n <= 8)
     && shape.columns * shape.rows <= 64
-    && shape.width * shape.height <= PREVIEW_PIXELS_MAX
+    && shape.width * shape.height <= pixelCap
     && !!profileOf(shape);
+}
+
+export function validPreviewShape(shape: ScreenShape): boolean {
+  return validPreviewDimensions(shape, PREVIEW_PIXELS_MAX);
+}
+
+// A canvas saved before the area cap still gets read. New and edited canvases use validPreviewShape above; dropping an
+// old screen here would hide its layout and a later whole-list write could erase it.
+export function usablePreviewShape(shape: ScreenShape): boolean {
+  return validPreviewDimensions(shape, PREVIEW_PIXELS_MAX) ||
+    ([shape.width, shape.height].every(n => Number.isInteger(n) && n >= 160 && n <= PREVIEW_LEGACY_SIDE_MAX)
+    && [shape.columns, shape.rows].every(n => Number.isInteger(n) && n >= 1 && n <= 8)
+    && shape.columns * shape.rows <= 64
+    && !!profileOf(shape));
 }
 
 // The density nearest to a glass's own that the preview has letters for, in its look: a screen of another project
@@ -91,7 +106,7 @@ export function previewShapeOf(screen: Pick<Screen, "shape">, grid?: PageGrid | 
 // other preview screens from loading. `plugins`: whether plugin tiles are taken (model/pages.ts PageGrid).
 export function usablePreview(s: any, plugins = false): boolean {
   try {
-    if (!(s?.virtual && typeof s.id === "string" && s.id.startsWith("virtual.") && s.shape && validPreviewShape(s.shape) && Array.isArray(s.layout?.tiles))) return false;
+    if (!(s?.virtual && typeof s.id === "string" && s.id.startsWith("virtual.") && s.shape && usablePreviewShape(s.shape) && Array.isArray(s.layout?.tiles))) return false;
     const document = s.page_document;
     if (document?.format === "pages-v2") validatePages(document.layout, { ...document.sourceGrid, plugins });
     return true;

@@ -37,6 +37,13 @@ async function out<T>(path: string, signal: AbortSignal | null | undefined, work
   try { return await work(); } catch (e) { gone(); throw ended(path, since, signal, e); } finally { gone(); signal?.removeEventListener("abort", gone); }
 }
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function api(path: string, options: RequestInit = {}): Promise<Response> {
   const response = await out(path, options.signal, () => fetch(`api/${path}`, {
     ...options,
@@ -56,7 +63,7 @@ export async function api(path: string, options: RequestInit = {}): Promise<Resp
       const error = (await response.json())?.error;
       if (typeof error === "string" && error.trim()) message = error;
     } catch { /* not JSON (an error page of the proxy): the general message stands */ }
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   return response;
 }

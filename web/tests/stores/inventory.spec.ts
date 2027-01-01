@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useInventoryStore } from "../../src/stores/inventory";
 import type { Inventory, Screen } from "../../src/types";
 import { failure, fakeApi } from "../helpers/fake-api";
+import { fakeVirtualApi } from "../helpers/virtual-api";
 import { customPreview } from "../../src/model/preview";
 
 const screen = (id: string) => ({ id, name: id, online: true, layout: { title: id, tiles: [] } }) as unknown as Screen;
@@ -48,16 +49,18 @@ describe("the inventory", () => {
     expect(heard).toHaveLength(2);
   });
 
-  it("keeps this browser's preview screens beside the add-on's, through a refresh and a message from the stream", async () => {
-    fakeApi({ "GET inventory": full() });
+  it("keeps shared screens beside physical screens through a refresh and a message from the stream", async () => {
+    const api = fakeApi({ "GET inventory": full() });
+    const shared = fakeVirtualApi(api);
     const inventory = useInventoryStore();
-    const preview = inventory.createVirtualScreen("Desk preview", customPreview);
+    const preview = await inventory.createVirtualScreen("Desk preview", customPreview);
     expect(inventory.inventory.screens.map((s) => s.id)).toEqual([preview.id]);
+    api.on("GET inventory", () => ({ ...full(), screens: [screen("hall"), shared.view(shared.screens.get(preview.id))] }));
     await inventory.refresh();
     expect(inventory.inventory.screens.map((s) => s.id)).toEqual(["hall", preview.id]);
-    inventory.applyLive({ screens: [screen("desk")] });
+    inventory.applyLive({ screens: [screen("desk"), shared.view(shared.screens.get(preview.id))] });
     expect(inventory.inventory.screens.map((s) => s.id)).toEqual(["desk", preview.id]);
-    expect(() => inventory.createVirtualScreen("  ", customPreview)).toThrow();
+    await expect(inventory.createVirtualScreen("  ", customPreview)).rejects.toThrow();
   });
 
   it("finds an entity by its id, the first of that id, and follows the list as it changes", () => {

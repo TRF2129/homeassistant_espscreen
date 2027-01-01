@@ -267,7 +267,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         self.manager.snapshots.fetch_cover = AsyncMock(return_value=source.getvalue())
         command = {'service': 'esphome.screen_camera', 'event': True, 'data': {
             'entity': 'media_player.test', 'size': '120', 'bg': '123456',
-            'session': '1111111111111111', 'rev': '2222222222222222', 'view': '3'}}
+            'session': '1111111111111111', 'view': '3'}}
         body = {'request': command, 'shape': {'width': 720, 'height': 720}}
         self.assertEqual((await self.client.post('/api/firmware-preview/image', json=body)).status, 403)
         response = await self.client.post('/api/firmware-preview/image', json=body, headers=self.headers)
@@ -319,7 +319,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         self.manager.snapshots.fetch_cover = AsyncMock(return_value=source.getvalue())
         command = {'service': 'esphome.screen_camera', 'event': True, 'data': {
             'entity': 'media_player.test', 'size': '120', 'bg': '123456',
-            'session': '1111111111111111', 'rev': '3333333333333333', 'view': '3'}}
+            'session': '1111111111111111', 'view': '3'}}
         self.assertEqual(core.inks_of(preview_images.screen_of({'width': 800, 'height': 480, 'inks': 2})), 2)
         self.assertEqual(core.inks_of(preview_images.screen_of({'width': 800, 'height': 480})), 0)
         self.assertEqual(core.inks_of(preview_images.screen_of({'width': 800, 'height': 480, 'inks': 7})), 0)
@@ -354,7 +354,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         # are the page the preview compiled last (Manager.preview_tiles, set by /api/firmware-preview), as a screen's
         # are its layout: a tile that is not a pictured tile there gets no picture.
         fields = {'tiles': 'media_player.test', 'idx': '0', 'size': '64', 'bg': '123456', 'session': '1111111111111111',
-                  'rev': '2222222222222222', 'view': '4', 'atlas': json.dumps([[0, 0, 120, 80, 8, 0]])}
+                  'view': '4', 'atlas': json.dumps([[0, 0, 120, 80, 8, 0]])}
         body = {'request': {'service': 'esphome.screen_camera', 'event': True, 'data': fields},
                 'shape': {'width': 720, 'height': 720}}
         response = await self.client.post('/api/firmware-preview/image', json=body, headers=self.headers)
@@ -369,41 +369,62 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(image.size, (120, 80))
         self.manager.snapshots.picture = lambda entity: ''
         body['request']['data'] = {'entity': 'media_player.test', 'size': '120', 'bg': '123456',
-                                  'session': '1111111111111111', 'rev': '2222222222222222', 'view': '5'}
+                                  'session': '1111111111111111', 'view': '5'}
         response = await self.client.post('/api/firmware-preview/image', json=body, headers=self.headers)
         self.assertEqual(response.status, 200, await response.text())
         self.assertEqual((await response.json())['u'], '')
 
     async def test_each_preview_on_a_page_has_its_own_layout(self):
-        # The overview shows a mockup of every screen: each compiled its own layout, and its questions name its revision
-        # (`rev`). A tile is checked against the layout of that revision, not the one compiled last.
-        import io
+        # Identical layouts on different editor screens have different owned revisions. A question names both, and an
+        # unknown, evicted or borrowed revision is refused rather than answered with the layout compiled last.
         import json
-        from PIL import Image
-        from unittest.mock import AsyncMock
+        from core import Grid
+        from layout_migrations import migrate_legacy
+        shape = {'width': 720, 'height': 720, 'columns': 2, 'rows': 3}
+        layout = migrate_legacy({'title': 'Same', 'tiles': [{'entity': 'media_player.test', 'slot': 0}]}, Grid(2, 3))['layout']
         self.ha.states['media_player.test'] = {'state': 'playing', 'attributes': {}}
-        self.ha.states['light.hall'] = {'state': 'on', 'attributes': {}}
-        self.manager.snapshots.picture = lambda entity: '/private'
-        source = io.BytesIO()
-        Image.new('RGB', (160, 80), (50, 120, 200)).save(source, 'PNG')
-        self.manager.snapshots.fetch_cover = AsyncMock(return_value=source.getvalue())
-        cover = [{'entity': 'media_player.test', 'name': '', 'options': {'display': 'cover', 'size': 'wide'}}]
-        lamp = [{'entity': 'light.hall', 'name': '', 'options': {}}]
-        self.manager.preview_layouts['aaaaaaaaaaaaaaaa'] = cover
-        self.manager.preview_layouts['bbbbbbbbbbbbbbbb'] = lamp
-        self.manager.preview_tiles = lamp  # the one compiled last
 
-        async def ask(rev):
-            fields = {'tiles': 'media_player.test', 'idx': '0', 'size': '64', 'bg': '123456', 'session': '1111111111111111',
-                      'rev': rev, 'view': '4', 'atlas': json.dumps([[0, 0, 120, 80, 8, 0]])}
-            body = {'request': {'service': 'esphome.screen_camera', 'event': True, 'data': fields},
-                    'shape': {'width': 720, 'height': 720}}
-            response = await self.client.post('/api/firmware-preview/image', json=body, headers=self.headers)
+        async def compile(owner):
+            response = await self.client.post('/api/firmware-preview', headers=self.headers,
+                                             json={'shape': shape, 'screen': owner, 'layout': layout})
             self.assertEqual(response.status, 200, await response.text())
-            return (await response.json())['u']
-        self.assertTrue(await ask('aaaaaaaaaaaaaaaa'), 'the cover of the mockup whose layout has it')
-        self.assertEqual(await ask('bbbbbbbbbbbbbbbb'), '', 'a lamp is no pictured tile')
-        self.assertEqual(await ask('cccccccccccccccc'), '', 'an unknown revision: the layout compiled last')
+            return (await response.json())['revision']
+
+        first, second = await compile('virtual.first'), await compile('virtual.second')
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.manager.preview_owners[first], 'virtual.first')
+        self.assertEqual(self.manager.preview_owners[second], 'virtual.second')
+
+        async def ask(revision, owner, status=200):
+            fields = {'tiles': 'media_player.test', 'idx': '0', 'size': '64', 'bg': '123456',
+                      'session': '1111111111111111', 'rev': revision, 'view': '4',
+                      'atlas': json.dumps([[0, 0, 120, 80, 8, 0]])}
+            response = await self.client.post('/api/firmware-preview/image', headers=self.headers, json={
+                'request': {'service': 'esphome.screen_camera', 'event': True, 'data': fields},
+                'screen': owner, 'shape': shape})
+            self.assertEqual(response.status, status, await response.text())
+            return response
+
+        await ask(first, 'virtual.first')
+        await ask(first, 'virtual.second', 400)
+        await ask('cccccccccccccccc', 'virtual.first', 400)
+        await ask(second, 'virtual.first', 400)
+
+    async def test_identical_layouts_keep_independent_preview_contexts(self):
+        from core import Grid
+        from layout_migrations import migrate_legacy
+        shape = {'width': 720, 'height': 720, 'columns': 2, 'rows': 3}
+        layout = migrate_legacy({'title': 'Same', 'tiles': [{'entity': 'light.a', 'slot': 0}]}, Grid(2, 3))['layout']
+        revisions = []
+        for owner in ('virtual.one', 'virtual.two'):
+            response = await self.client.post('/api/firmware-preview', headers=self.headers,
+                                             json={'shape': shape, 'screen': owner, 'layout': layout})
+            self.assertEqual(response.status, 200, await response.text())
+            revisions.append((await response.json())['revision'])
+        self.assertNotEqual(*revisions)
+        self.assertEqual(len(set(revisions)), 2)
+        self.assertEqual(self.manager.preview_layouts[revisions[0]], self.manager.preview_layouts[revisions[1]])
+        self.assertNotEqual(self.manager.preview_owners[revisions[0]], self.manager.preview_owners[revisions[1]])
 
     async def test_states_give_the_value_word_and_attributes_per_entity(self):
         response = await self.client.get('/api/states?entity=light.a&entity=sensor.t&entity=light.nope&entity=screen.clock')
@@ -442,7 +463,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
             'document': legacy, 'sourceGrid': {'columns': 2, 'rows': 3}}, headers=self.headers)
         self.assertEqual(imported.status, 200, await imported.text())
         record = await imported.json()
-        data = {'shape': {'width': 720, 'height': 720, 'columns': 2, 'rows': 3}, 'layout': record['layout']}
+        data = {'shape': {'width': 720, 'height': 720, 'columns': 2, 'rows': 3}, 'screen': self.screen['id'], 'layout': record['layout']}
         response = await self.client.post('/api/firmware-preview', json=data, headers=self.headers)
         self.assertEqual(response.status, 200, await response.text())
         bundle = await response.json()
@@ -451,8 +472,9 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         bars = [self.manager.header_message({'header': {'items': bar_items(page)}})['items']
                 for page in record['layout']['pages']]
         region = self.manager.page_region()
-        begin, tiles, pages, states = page_delivery.prepare('', record, region, values, bars)
-        self.assertEqual(bundle['revision'], page_delivery.configuration(record, region))
+        context = {'screen': self.screen['id'], 'shape': data['shape'], 'plugins': {'screen': '', 'ids': []}}
+        begin, tiles, pages, states = page_delivery.prepare('', record, region, values, bars, preview=context)
+        self.assertEqual(bundle['revision'], page_delivery.configuration(record, region, preview=context))
         self.assertEqual(bundle['configuration'], [begin, *pages, *tiles, {'op': 'commit'}])
         self.assertEqual(bundle['values'], [*states, *[page_delivery.page_message(page, i, bar, initial=False)
             for i, (page, bar) in enumerate(zip(record['layout']['pages'], bars))]])

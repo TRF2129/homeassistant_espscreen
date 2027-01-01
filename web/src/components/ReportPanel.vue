@@ -4,7 +4,7 @@
 // build log, the last crash), the person reads every file here, and only Send takes it to Tessera, with a note and
 // an email if they give one. The screen is in the address (#/screens/<id>/report, router.ts); the add-on's answers
 // are the contract's (types.ts, Report*). A report sent before shows its reference again when the page is reopened.
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api, getJson, send } from "../api";
 import { useBusy } from "../composables/useBusy";
 import { editorLanguage, t } from "../i18n";
@@ -13,6 +13,7 @@ import Icon from "./ui/Icon.vue";
 import SwitchRow from "./ui/SwitchRow.vue";
 import { useInventoryStore } from "../stores/inventory";
 import { useUiStore } from "../stores/ui";
+import { router } from "../router";
 import type { Report, ReportFile, ReportOffer, ReportSendResult } from "../types";
 
 const ui = useUiStore();
@@ -27,6 +28,8 @@ const POLL_MS = 1500;
 const id = computed(() => ui.reportScreen || "");
 const screen = computed(() => inv.inventory.screens.find((s) => s.id === id.value));
 const title = computed(() => screen.value ? t("editor.report.title_named", { name: screen.value.name }) : t("editor.report.title"));
+const supported = computed(() => Boolean(screen.value && !screen.value.virtual));
+watch(supported, (yes) => { if (!yes && inv.loaded) void router.replace("/"); }, { immediate: true });
 
 // start: what will be collected, the last crash, the note and the email, Collect. collecting: the add-on's step and
 // progress. ready: the facts, the files to read, Download and Send. sent: the reference. failed: why, and Try again.
@@ -54,6 +57,7 @@ let started = false;
 
 // ---- The offer: what the add-on knows of this screen before anything is collected ----
 async function load() {
+  if (!supported.value) return;
   offerError.value = "";
   try {
     const data = await getJson<ReportOffer>(`screens/${encodeURIComponent(id.value)}/report`);
@@ -76,6 +80,7 @@ const crashWhen = (at: string) => agoText(Math.floor(Date.parse(at) / 1000), Mat
 let timer: ReturnType<typeof setTimeout> | null = null;
 function stopPolling() { if (timer) { clearTimeout(timer); timer = null; } }
 const collect = () => runOnce(async () => {
+  if (!supported.value) return;
   started = true;
   sendError.value = ""; failure.value = ""; opened.value = null; consent.value = false; editing.value = false;
   try {
@@ -190,7 +195,7 @@ function startOver() {
   void load();
 }
 
-onMounted(load);
+onMounted(() => { if (supported.value) void load(); });
 onBeforeUnmount(stopPolling);
 </script>
 
