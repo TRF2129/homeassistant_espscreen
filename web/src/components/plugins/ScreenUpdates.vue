@@ -27,12 +27,12 @@ function agree(on: boolean) { for (const p of asking.value) plugins.consented[p.
 const from = (p: Plugin) => plugins.installedOn(props.screen, p.id)?.version ?? "";
 const count = computed(() => list.value.length + (firmware.value ? 1 : 0));
 // One request: the add-on builds the firmware's update with the plugins' when there is one, else the plugins alone.
-const go = () => void plugins.updateEverything(props.screen, list.value);
+const go = () => void (props.screen.virtual ? plugins.updateAll(props.screen, list.value) : plugins.updateEverything(props.screen, list.value));
 </script>
 
 <template>
   <div v-if="count" class="sp-updates" id="screen-plugin-updates">
-    <p><b>{{ t("editor.updates_card.title", { n: count, screen: screen.name }, count) }}</b>{{ t(count > 1 ? "editor.updates_card.one_build" : "editor.updates_card.one", { screen: screen.name }) }}</p>
+    <p><b>{{ t("editor.updates_card.title", { n: count, screen: screen.name }, count) }}</b>{{ screen.virtual ? t("editor.plugins.virtual_update") : t(count > 1 ? "editor.updates_card.one_build" : "editor.updates_card.one", { screen: screen.name }) }}</p>
     <ul class="sp-update-list">
       <li v-if="firmware" data-update="firmware"><Icon name="chip" /><span>{{ t("editor.updates_card.firmware") }}</span><small>{{ screen.firmware }} → {{ firmware }}</small></li>
       <li v-for="p in list" :key="p.id" :data-update="p.id"><Icon name="puzzle-outline" /><span>{{ text(p.name) }}</span><small>{{ from(p) }} → {{ p.version }}</small></li>
@@ -42,8 +42,8 @@ const go = () => void plugins.updateEverything(props.screen, list.value);
       <span><b>{{ t("editor.plugins.tab.updates_rights", { names: names(asking) }, asking.length) }}</b>{{ t("editor.plugins.consent.agree") }}</span>
     </label>
     <BuildRoom />
-    <p v-if="!screen.online" class="sp-update-away"><Icon name="information-outline" />{{ t("editor.updates_card.away", { screen: screen.name }) }}</p>
-    <button type="button" class="btn primary" id="screen-plugin-update-all" :disabled="!agreed || !screen.online" @click="go">
+    <p v-if="!screen.online && !screen.virtual" class="sp-update-away"><Icon name="information-outline" />{{ t("editor.updates_card.away", { screen: screen.name }) }}</p>
+    <button type="button" class="btn primary" id="screen-plugin-update-all" :disabled="!agreed || (!screen.online && !screen.virtual)" @click="go">
       {{ count > 1 ? t("editor.updates_card.go_all") : t("editor.plugins.tab.update_all") }}
     </button>
   </div>

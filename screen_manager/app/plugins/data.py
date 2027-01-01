@@ -295,9 +295,18 @@ class Data:
     # ---- A plugin's screensaver (plugin API 0.14, docs/PLUGINS.md "A screensaver") ----
     def saver_kinds(self, inbox):
         """{key: (entry, saver)} of every screensaver of a plugin this screen runs: in this app's record of the screen
-        (what it built in) and in the screen's hello (what its firmware has), `plugin:<plugin>.<saver>`."""
+        (what it built in) and in the screen's hello (what its firmware has), `plugin:<plugin>.<saver>`. A virtual
+        screen has no hello: its records are what it runs, in the browser preview."""
         sender = getattr(self.manager, 'page_senders', {}).get(inbox)
         out = {}
+        if self.virtual_screen(inbox):
+            for record in self.store.of(inbox):
+                if record.get('state') == 'failed':
+                    continue
+                entry = self.entry_for(record)
+                for saver in (entry.manifest.get('savers') or ()) if entry else ():
+                    out[f'plugin:{entry.id}.{saver["id"]}'] = (entry, saver)
+            return out
         for item in getattr(sender, 'plugins', None) or ():
             if not item.get('savers') or not self.store.get(inbox, item['id']):
                 continue

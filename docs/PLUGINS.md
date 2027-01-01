@@ -138,6 +138,13 @@ component's `__init__.py` reads its `PLUGIN_API` from `plugin_api.h` when the fi
   `tessera-plugins/.removed/<id>` (`forget_folder`), never deleted, since it may be the only copy of someone's work.
 - Removing a screen removes its plugins and its secrets for that screen alone, and, when no screen uses a plugin any
   more, all of its secrets.
+- **A shared virtual screen runs plugins too.** A browser dashboard has no firmware, so adding or removing a plugin on
+  one (`Plugins.apply`) checks the manifest and the plan as on any screen, keeps its records and secrets under the
+  virtual screen's id, and starts no build or plugins file; the editor's firmware preview loads the plugin's module
+  and draws its tiles. Virtual screens appear in the plugin lists and boxes (`PluginsView`, a screen's Plugins tab), have
+  no board hardware features to satisfy, no small-flash budget and no YAML line to attach, and lose their plugin records
+  when the virtual screen is deleted. Plugin settings that are Home Assistant entities of a physical device do not exist
+  on a virtual screen, so that group is hidden there.
 
 ## The fetch loop
 

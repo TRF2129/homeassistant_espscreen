@@ -229,3 +229,52 @@ describe("what its start follows", () => {
     expect(api.count("GET plugins")).toBe(2);
   });
 });
+
+describe("virtual screens as plugin targets", () => {
+  const ipad = screen("virtual.ipad", { virtual: true, name: "iPad", node: undefined, update: undefined });
+
+  it("includes virtual screens in the plugin lists, fits them without a flash budget, and needs no YAML attach", async () => {
+    useInventoryStore().inventory = { screens: [hall, ipad], entities: [], builds: {} } as any;
+    const api = addOn([plugin("bus", { flash_kb: 400 }), plugin("camera", { boards: ["guition"] })]);
+    const plugins = usePluginsStore();
+    await plugins.reloadPlugins();
+    expect(plugins.realScreens().map((s) => s.id)).toEqual(["hall", "virtual.ipad"]);
+    expect(plugins.fits(plugins.index[0], ipad)).toEqual({ ok: true });
+    expect(plugins.needsAttach(ipad)).toBe(false);
+    // The plugin page sees it in use when the add-on installed it there.
+    api.on("GET plugins", { plugins: [plugin("bus")], installed: { "virtual.ipad": [installed("bus")] }, secrets: {}, folders: { path: "", errors: {} } });
+    await plugins.reloadPlugins();
+    expect(plugins.installedOn(ipad, "bus")?.id).toBe("bus");
+    expect(plugins.testsOn(ipad)).toEqual([]);
+  });
+
+  it("sets a plugin aside and installs it on a virtual screen through the same screen route, with no build", async () => {
+    useInventoryStore().inventory = { screens: [ipad], entities: [], builds: {} } as any;
+    const api = addOn([plugin("bus")]);
+    const plugins = usePluginsStore();
+    await plugins.reloadPlugins();
+    plugins.setAside(ipad, plugins.index[0]);
+    expect(plugins.trayGroups.map((g) => [g.screen.id, g.plugins.map((p) => p.id)])).toEqual([["virtual.ipad", ["bus"]]]);
+    await flushPromises();
+    await plugins.installTray();
+    expect(api.asked("POST screens/:id/plugins").map((r) => [r.params.id, r.body.add.map((a: any) => a.id)])).toEqual([["virtual.ipad", ["bus"]]]);
+    expect(plugins.tray.items).toEqual([]);
+  });
+
+  it("offers plugin savers, bar items, tap actions and tiles on a virtual screen", async () => {
+    const weather = plugin("weather", {
+      tiles: [{ id: "radar", name: { en: "Radar" }, min: "single", max: "full", memory: 900 }],
+      bar_items: [{ id: "rain", label: { en: "Rain" }, icon: "F0597", example: { en: "2 mm" } }],
+      tap_actions: [{ id: "open", label: { en: "Open" }, domains: ["light"] }],
+      savers: [{ id: "face", name: { en: "Face" }, icon: "F0150", step: "clock", pictures: 0, taps: false, domains: [], options: [] }],
+    });
+    useInventoryStore().inventory = { screens: [ipad], entities: [], builds: {} } as any;
+    addOn([weather], { "virtual.ipad": [installed("weather")] });
+    const plugins = usePluginsStore();
+    await plugins.reloadPlugins();
+    expect(plugins.tilesOn(ipad).map((tile) => tile.id)).toEqual(["plugin:weather.radar"]);
+    expect(plugins.barItemsFor(ipad).map((bar) => bar.item)).toEqual(["plugin:weather.rain"]);
+    expect(plugins.tapActionsFor(ipad, "light")).toEqual([["plugin:weather.open", "Open"]]);
+    expect(plugins.saversFor(ipad).map((saver) => saver.key)).toEqual(["plugin:weather.face"]);
+  });
+});

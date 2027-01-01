@@ -93,7 +93,7 @@ async function preview(extra: Record<string, unknown> = {}, pluginsOf?: Screen) 
 }
 
 describe("the plugins' own code in the preview", () => {
-  it("is asked for once per screen and what it runs, never for a preview screen or a plugin whose build failed", async () => {
+  it("is asked for once per screen and what it runs, never for a plugin whose build failed", async () => {
     const code = usePluginCodeStore();
     const first = await code.codeFor(hall), again = await code.codeFor(hall);
     expect(first.map((plugin) => plugin.id)).toEqual(["bus"]);
@@ -105,6 +105,16 @@ describe("the plugins' own code in the preview", () => {
     expect(await code.codeFor({ ...hall, id: "text.attic", node: "attic" } as Screen)).toEqual([]);
     expect(await code.codeFor(undefined)).toEqual([]);
     expect(vi.mocked(getJson)).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads a virtual screen's plugins too, since its browser dashboard runs them", async () => {
+    const code = usePluginCodeStore(), plugins = usePluginsStore();
+    const ipad = { ...hall, id: "virtual.ipad", virtual: true, name: "iPad" } as Screen;
+    plugins.installed = { [ipad.id]: INSTALLED } as any;
+    expect(code.runsOn(ipad)).toBe("bus@1.0.0");
+    vi.mocked(getJson).mockResolvedValueOnce([{ id: "bus", version: "1.0.0", url: "api/plugins/bus/module?abi=x&screen=virtual.ipad&v=1.0.0" }]);
+    expect((await code.codeFor(ipad)).map((plugin) => plugin.id)).toEqual(["bus"]);
+    expect(vi.mocked(getJson).mock.calls.at(-1)![0]).toBe(`plugins/modules?abi=${PREVIEW_NUMBER}&screen=virtual.ipad`);
   });
 
   it("reads what a screen runs by the screen's id, as the add-on lists it, never by its node's name", async () => {

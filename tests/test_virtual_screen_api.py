@@ -257,5 +257,65 @@ class VirtualScreenApiTests(test_portal.ManagerTests):
         self.manager.ha.send.assert_not_called()
 
 
+    async def test_virtual_screen_plugins_install_without_sidecar_or_build(self):
+        import shutil
+        from unittest.mock import patch
+        created = await self.create()
+        metadata_in = metadata('virtual.plugin', 'Plugin iPad')
+        response = await self.client.post('/api/virtual-screens', headers=self.headers, json={'metadata': metadata_in})
+        self.assertEqual(response.status, 201, await response.text())
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = Path(tmp) / 'tessera-plugins'
+            shutil.copytree(Path(__file__).resolve().parent / 'fixtures' / 'plugins' / 'clock_words', folders / 'clock_words')
+            self.manager.plugins.config = Path(tmp) / 'esphome'
+            self.manager.plugins.config.mkdir()
+            self.manager.plugins.scan_folders()
+            plan = await (await self.client.post('/api/screens/virtual.plugin/plugins/plan', headers=self.headers,
+                json={'add': [{'id': 'clock_words', 'source': 'folder'}]})).json()
+            self.assertIsNone(plan['error'], plan)
+            self.assertEqual([step['id'] for step in plan['add']], ['clock_words'])
+            with patch.object(self.manager.build_queue, 'add', side_effect=AssertionError('virtual screen queued a build')):
+                response = await self.client.post('/api/screens/virtual.plugin/plugins', headers=self.headers,
+                    json={'add': [{'id': 'clock_words', 'source': 'folder'}]})
+            self.assertEqual(response.status, 200, await response.text())
+            result = await response.json()
+            self.assertTrue(result.get('virtual'))
+            self.assertFalse(result.get('built'))
+            record = self.manager.plugins.store.get('virtual.plugin', 'clock_words')
+            self.assertIsNotNone(record)
+            self.assertEqual(record['state'], 'active')
+            self.assertEqual(self.manager.plugins.store.of('virtual.plugin')[0]['id'], 'clock_words')
+            # No sidecar or build for the virtual screen.
+            self.assertFalse((self.manager.plugins.config / 'virtual.plugin.plugins.yaml').exists())
+            payload = await (await self.client.get('/api/plugins')).json()
+            self.assertIn('virtual.plugin', payload['installed'])
+            self.assertIn('virtual.plugin', payload['features'])
+            self.assertEqual(payload['installed']['virtual.plugin'][0]['id'], 'clock_words')
+            modules = await (await self.client.get('/api/plugins/modules?abi=' + 'f' * 16 + '&screen=virtual.plugin')).json()
+            self.assertEqual(modules, [])
+            # Deleting the virtual screen forgets its plugins too.
+            current = self.manager.virtual_screens.get('virtual.plugin')
+            response = await self.client.delete('/api/virtual-screens/virtual.plugin', headers=self.headers,
+                json={'revision': current['revision']})
+            self.assertEqual(response.status, 200, await response.text())
+            self.assertEqual(self.manager.plugins.store.of('virtual.plugin'), [])
+
+    async def test_virtual_plugin_tile_message_resolves_the_virtual_screen(self):
+        import shutil
+        created = await self.create()
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = Path(tmp) / 'tessera-plugins'
+            shutil.copytree(Path(__file__).resolve().parent / 'fixtures' / 'plugins' / 'clock_words', folders / 'clock_words')
+            self.manager.plugins.config = Path(tmp) / 'esphome'
+            self.manager.plugins.config.mkdir()
+            result = await self.manager.plugins.apply(created['id'], {'add': [{'id': 'clock_words', 'source': 'folder'}]})
+            self.assertTrue(result.get('virtual'))
+            tile = {'entity': 'plugin:clock_words.words', 'name': '', 'slot': 0, 'options': {'plugin': {}}}
+            message = await self.manager.plugins.tile_message(0, tile, inbox=created['id'])
+            self.assertEqual(message['entity'], 'plugin:clock_words.words')
+            self.assertEqual(message['state'], 'ok')
+            self.manager.ha.send.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

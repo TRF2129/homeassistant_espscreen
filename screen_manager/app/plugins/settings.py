@@ -25,6 +25,8 @@ class Settings:
         label, hint, value, available, ...}]}]; a button's row has its `status`, a text's `max` and `password`."""
         screen = self.manager.screen(inbox)
         if screen is None:
+            if self.virtual_screen(inbox):
+                return []
             raise ValueError(t('addon.errors.not_paired'))
         states = getattr(self.manager.ha, 'states', {}) or {}
         out = []

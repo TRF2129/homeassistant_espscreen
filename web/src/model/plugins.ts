@@ -405,7 +405,7 @@ export const isTest = (item: Installed | undefined) => item?.source === "branch"
 export const nodeOf = (screen: Screen) => screen.id;
 // A screen built from its own YAML (in ESPHome Device Builder, with no profile in Tessera): the add-on cannot add a
 // plugin to it, so the page shows the lines to paste instead.
-export const ownYaml = (screen: Screen) => !screen.update?.profile;
+export const ownYaml = (screen: Screen) => !screen.virtual && !screen.update?.profile;
 // Every screen's plugins live in one file only the add-on writes, <node>.plugins.yaml beside its YAML, attached once by
 // one line under `packages:`, the way Override YAML attaches <node>.local.yaml. A screen Tessera installed gets the line
 // from the add-on; a screen with its own YAML gets it pasted once. After that ESPHome Device Builder, another computer
@@ -471,7 +471,8 @@ const SMALL_FLASH_BOARDS = ["cyd", "cyd9342", "hosyond40"];
 const imageOf = (screen: Screen) => screen.firmware_image
   || (screen.board && SMALL_FLASH_BOARDS.includes(screen.board) ? { size: SMALL_FLASH.image, slot: SMALL_FLASH.slot } : null);
 // Only a slot this full is worth a meter: on 8 MB and more a plugin of a few hundred KB fits without a thought.
-const smallFlash = (screen: Screen) => { const image = imageOf(screen); return Boolean(image && image.slot <= 2_100_000); };
+// A virtual screen builds no firmware into a flash slot, so no flash meter applies to it.
+const smallFlash = (screen: Screen) => !screen.virtual && Boolean(imageOf(screen) && imageOf(screen)!.slot <= 2_100_000);
 export const headroomKb = (screen?: Screen) => {
   const image = (screen && imageOf(screen)) || { size: SMALL_FLASH.image, slot: SMALL_FLASH.slot };
   return Math.max(0, Math.floor((image.slot * SMALL_FLASH.ceiling - image.size) / 1024));
@@ -489,6 +490,8 @@ export function fit(plugin: Plugin, screen: Screen | null, known: Record<string,
   if (plugin.requires.psram && !screen.pictures) return { ok: false, reason: "psram" };
   const reason = known[plugin.id];
   if (reason) return { ok: false, reason };
+  // A virtual screen is a browser canvas: nothing is built into a flash slot, so it has no small-flash budget.
+  if (screen.virtual) return { ok: true };
   // The first plugin on a screen brings the plugin host along (`hostless`: the screen runs none yet).
   if (smallFlash(screen) && plugin.flash_kb + (hostless ? PLUGIN_HOST_KB : 0) > headroomKb(screen)) return { ok: false, reason: "flash" };
   return { ok: true };

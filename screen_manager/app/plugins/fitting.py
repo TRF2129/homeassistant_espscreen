@@ -13,10 +13,21 @@ from plugins.known import Entry, version_tuple
 LOG = logging.getLogger('plugins')
 
 
+def board_features(screen):
+    """The features a screen's board brings (boards.json `features`): none for a virtual screen, which is a browser
+    canvas and has none of the hardware a board carries."""
+    if screen.get('virtual'):
+        return set()
+    return set(core.SHAPES.get(core.board_of(screen), {}).get('features') or [])
+
+
 class Fitting:
+    def board_features(self, screen):
+        return board_features(screen)
+
     def features_on(self, screen, records=None):
         """The features a screen has: what its board brings (boards.json `features`) and what its plugins bring."""
-        have = set(core.SHAPES.get(core.board_of(screen), {}).get('features') or [])
+        have = self.board_features(screen)
         for record in self.store.of(screen['id']) if records is None else records:
             entry = self.entry_for(record)
             if entry and not self.blocked_record(record):
@@ -34,20 +45,22 @@ class Fitting:
             return 'board'
         # What the board brings itself (boards.json `features`): a plugin that brings it too would define its id twice.
         # A screen that had such a plugin before its board brought the feature leaves it out of its build (sidecar).
-        if set(manifest['provides']) & set(core.SHAPES.get(core.board_of(screen), {}).get('features') or []):
+        # A virtual screen has no board hardware, so nothing of its board is built in there.
+        if set(manifest['provides']) & board_features(screen):
             return 'built_in'
         # The same for a setting: a board with a Tap sound of its own needs no plugin for it, which would tick a second
         # time and give the screen two switches of one name, and ESPHome builds no screen with those.
-        if {s['key'] for s in manifest['settings']} & set(core.SHAPES.get(core.board_of(screen), {}).get('catalog', {}).get('settings') or []):
+        if not screen.get('virtual') and {s['key'] for s in manifest['settings']} & set(core.SHAPES.get(core.board_of(screen), {}).get('catalog', {}).get('settings') or []):
             return 'built_in'
         # PSRAM: a board that draws camera pictures has it (features/camera.yaml is for PSRAM boards only).
         if manifest['requires']['psram'] and not screen.get('pictures') and not core.SHAPES.get(core.board_of(screen), {}).get('camera'):
             return 'psram'
         if self.blocked(entry):
             return 'blocked'
-        # The ESPHome the app builds with (its Dockerfile); a screen with its own YAML may build with another.
+        # The ESPHome the app builds with (its Dockerfile); a screen with its own YAML may build with another. A virtual
+        # screen builds nothing, so its plugin runs from the preview's own module whatever ESPHome builds the app with.
         wanted, have = manifest['requires'].get('esphome'), build_cache.esphome_version()
-        if wanted and have and version_tuple(have) < version_tuple(wanted):
+        if not screen.get('virtual') and wanted and have and version_tuple(have) < version_tuple(wanted):
             return 'esphome'
         if deep and (manifest['requires']['plugins'] or manifest['requires']['features']):
             for need in manifest['requires']['plugins']:
@@ -72,7 +85,7 @@ class Fitting:
         if not self.ready or not core.plugins_enabled():
             return []
         found = []
-        for rule in plugin_defaults.rules_for(core.SHAPES.get(core.board_of(screen), {}).get('features')):
+        for rule in plugin_defaults.rules_for(board_features(screen)):
             entry = self.index.get(rule['plugin'])
             if entry is None or version_tuple(entry.version) < rule['since'] or self.fits(entry, screen):
                 continue
@@ -211,16 +224,52 @@ class Fitting:
         return {'version': entry.version, 'ref': entry.ref} if entry else None
 
     def screens(self):
-        """The screens this app knows (the manager's list)."""
+        """The physical screens this app knows (the manager's list)."""
         screens = getattr(self.manager, 'screens', None)
         return list(screens() if callable(screens) else [])
+
+    def virtual_screen(self, inbox):
+        """One shared virtual screen as the plugins' subjects see it: its board, shape, pictures and name, with no
+        device or firmware delivery. None when the inbox is not a virtual screen."""
+        store = getattr(self.manager, 'virtual_screens', None)
+        if store is None or not isinstance(inbox, str):
+            return None
+        try:
+            metadata = store.get(inbox)
+        except ValueError:
+            return None
+        if not metadata:
+            return None
+        board = core.SHAPES.get(metadata.get('board') or '') or {}
+        shape = {**core.board_shape(board, metadata.get('orientation')), **(metadata.get('shape') or {})}
+        if board:
+            shape['board'] = metadata['board']
+            if board.get('camera'):
+                shape['camera'] = board['camera']
+        else:
+            width, height = shape.get('width') or 0, shape.get('height') or 0
+            if width and height:
+                shape['camera'] = {'full': [width, height], 'thumb': [width, max(1, height // 2)]}
+        return {'id': metadata['id'], 'name': metadata['name'], 'virtual': True, 'online': True,
+                'board': metadata.get('board') or 'virtual720', 'orientation': metadata.get('orientation'),
+                'shape': shape, 'pictures': bool(shape.get('camera')) if board else True}
+
+    def plugin_screens(self):
+        """Every screen the plugins can go on: the physical ones and the shared virtual ones (their own view)."""
+        found = [self.known_board(screen) for screen in self.screens()]
+        virtual = getattr(self.manager, 'virtual_screens', None)
+        if virtual is not None:
+            found += [view for view in (self.virtual_screen(item['id']) for item in virtual.list()) if view]
+        return found
 
     def screen_of(self, inbox):
         """The screen as the manager knows it (None when it is not paired), with the board package its profile builds
         from while it reports no board itself: offline or restarting, its Screen board sensor says nothing, and without
         its board's features a part that needs one (Screen camera's Video, a microphone) fell out of its plugins file,
-        so the next build had no video (a reTerminal D1001, 2026-10-27)."""
+        so the next build had no video (a reTerminal D1001, 2026-10-27). A virtual screen resolves to its own view."""
         screen = self.manager.screen(inbox)
+        if screen is None:
+            screen = self.virtual_screen(inbox)
         return self.known_board(screen) if screen else None
 
     def known_board(self, screen):

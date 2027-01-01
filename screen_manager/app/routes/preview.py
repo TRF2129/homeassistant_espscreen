@@ -298,7 +298,8 @@ class Preview(Controller):
     async def saver(self, request):
         """The screensaver message of a choice that is being made (web/src/wasm/saver.ts): what the screen would be told."""
         data = await request.json()
-        screen = self.manager.screen(str(data.get('screen', ''))) if isinstance(data, dict) else None
+        inbox = str(data.get('screen', '')) if isinstance(data, dict) else ''
+        screen = self.manager.screen(inbox) or self.manager.plugins.virtual_screen(inbox)
         if screen is None:
             raise ValueError(t('addon.errors.unknown_screen'))
         return web.json_response(self.manager.saver_message(screen, screen_saver.validate(data.get('screensaver'))))

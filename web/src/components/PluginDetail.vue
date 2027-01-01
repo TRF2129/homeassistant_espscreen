@@ -181,7 +181,7 @@ const history = computed(() => (!newsFrom.value ? changesBetween(text(props.plug
   <!-- A plugin this screen runs: all of its settings in one place, in three groups by what a change does. -->
   <section v-if="here && hereSettings" class="pd-section pd-settings" id="plugin-settings">
     <h3>{{ t("editor.plugins.settings.title") }}</h3>
-    <div v-if="plugin.settings?.length" class="pd-group" id="plugin-settings-live">
+    <div v-if="plugin.settings?.length && !here?.virtual" class="pd-group" id="plugin-settings-live">
       <p class="pd-group-head"><b>{{ t("editor.plugins.settings.live") }}</b><small>{{ t("editor.plugins.settings.live_note") }}</small></p>
       <PluginSettings :plugin="plugin.id" />
     </div>

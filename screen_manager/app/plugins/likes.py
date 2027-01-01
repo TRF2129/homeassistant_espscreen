@@ -59,6 +59,10 @@ class Likes:
                          'homes': value['homes'] if count(value.get('homes')) else 0}
                 for plugin, value in found.items() if isinstance(plugin, str) and isinstance(value, dict)}
 
+    def screens_has(self, inbox):
+        """Whether this inbox is a screen the app knows, physical or virtual."""
+        return any(screen.get('id') == inbox for screen in self.plugin_screens())
+
     def _index_records(self, plugin=None):
         """{inbox: [record]} of the plugins of the index this app's screens have from the index's own origin (one from
         a link, a branch or a folder is not the plugin others count), active: what a rating and counting speak of."""
@@ -88,7 +92,7 @@ class Likes:
         return {'liked': result['liked'], 'likes': self.like_count(plugin)}
 
     def _board(self, inbox):
-        screen = next((s for s in self.screens() if s.get('id') == inbox), None)
+        screen = next((s for s in self.plugin_screens() if s.get('id') == inbox), None)
         board = core.board_of(screen) if screen else None
         return board if board in core.SHAPES else None
 
@@ -116,6 +120,8 @@ class Likes:
         records = {r['id']: r for r in self._index_records().get(inbox, [])}
         reported = {item.get('id') for item in self.running().get(inbox) or []}
         self.liker.saw(inbox, sorted(set(records) & reported))
+        if not self.screens_has(inbox):
+            return None
         found = self.liker.ask_for(inbox, sorted(records))
         if not found:
             return None

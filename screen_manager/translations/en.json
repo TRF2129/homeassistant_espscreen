@@ -5114,6 +5114,8 @@
       },
       "english_only": "In English only",
       "build_note": "Installing builds this screen's firmware again and sends it over Wi-Fi, a few minutes per screen. The plugin is in the screen's YAML, so a build in ESPHome Device Builder has it too.",
+      "virtual_note": "This is a virtual screen: the plugin is added to it at once and runs in the browser preview, with no firmware to build or send.",
+      "virtual_update": "Updates apply to this virtual screen at once, with no build.",
       "attach": {
         "row": "Attach once, in the screen's tab",
         "text": "{screen} is built from its own YAML. Add this line to it once; after that Tessera keeps its plugins in their own file, and ESPHome Device Builder builds them as always, also after an update.",
@@ -5157,6 +5159,7 @@
         "keep": "Keep it",
         "keep_named": "Keep {name}",
         "minutes": "Each build takes a few minutes.",
+        "virtual_one": "Applied to {screen} at once, with no build.",
         "off_set": "Set aside to come off",
         "risk": "At your own risk: every plugin takes memory, and too many can make a screen unstable."
       },

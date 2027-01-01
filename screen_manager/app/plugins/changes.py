@@ -50,7 +50,8 @@ class Changes:
         if screen is None:
             raise ValueError(t('addon.errors.not_paired'))
         inbox = screen['id']
-        profile, host = self.manager.updates.resolve(screen)
+        virtual = bool(screen.get('virtual'))
+        profile, host = (None, None) if virtual else self.manager.updates.resolve(screen)
         self.scan_folders()
         plan = self._possible(Plan(self, screen, body).made())
         # A screen the app has a profile for but no address of cannot be built now: say so before anything changes, so the
@@ -64,14 +65,17 @@ class Changes:
                  for step in plan['add']]
         before = self.store.of(inbox)
         replaced = {*plan['remove'], *(addition.entry.id for addition in added)}
-        text = self.sidecar(inbox, [record for record in before if record['id'] not in replaced]
-                            + [dict(addition.record, changed=int(time.time())) for addition in added])
+        text = None if virtual else self.sidecar(inbox, [record for record in before if record['id'] not in replaced]
+                                                   + [dict(addition.record, changed=int(time.time())) for addition in added])
         if profile:
             self.manager.firmware.save_plugins(profile, text)
         self._keep(inbox, added)
         for plugin in plan['remove']:
             self._drop(inbox, plugin)
         self._know_tiles()
+        # A virtual screen runs its plugins in the browser preview: its records are kept and nothing is built or written.
+        if virtual:
+            return {'written': True, 'built': False, 'virtual': True}
         if not profile:
             # A screen built from its own YAML: the app cannot build it, so the page shows the file and the line.
             name = screen.get('node') or 'screen'
@@ -159,6 +163,11 @@ class Changes:
         if not record or not before or not self.snapshot_of(plugin, before.get('ref')) and before.get('source') != 'folder':
             raise ValueError(t('addon.errors.plugins.no_before'))
         profile, host = self.manager.updates.resolve(screen)
+        if screen.get('virtual'):
+            now = {k: v for k, v in record.items() if k not in ('before', 'previous', 'failed_update', 'verified')}
+            self.store.put(inbox, dict(before, state='active', previous=now, changed=int(time.time())))
+            self._know_tiles()
+            return {'written': True, 'built': False, 'virtual': True}
         if not profile or not host:
             raise ValueError(t('addon.errors.plugins.offline', screen=screen.get('name') or inbox))
         now = {k: v for k, v in record.items() if k not in ('before', 'previous', 'failed_update', 'verified')}
@@ -177,6 +186,8 @@ class Changes:
         if screen is None:
             raise ValueError(t('addon.errors.not_paired'))
         inbox = screen['id']
+        if screen.get('virtual'):
+            return await self.apply(inbox, body) if (body or {}).get('add') else {'written': True, 'built': False, 'virtual': True}
         updates = self.manager.updates
         firmware = updates.state_for(screen).get('available') and screen.get('online') and not updates.build_of(inbox)
         if not firmware:

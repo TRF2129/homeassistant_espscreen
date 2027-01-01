@@ -27,9 +27,10 @@ export const usePluginCodeStore = defineStore("plugin-code", () => {
   // under the key every part of the editor reads it by (model/plugins.ts nodeOf), never under a name of this file's own.
   const runs = (screen: Screen) => (plugins.installed[nodeOf(screen)] || [])
     .filter((item) => item.state !== "failed").map((item) => `${item.id}@${item.version}`).sort().join(",");
-  // A preview screen runs no plugin, and nothing is asked while plugins are off or this editor's preview takes none.
+  // A virtual screen runs its plugins in the browser preview too; nothing is asked while plugins are off or this
+  // editor's preview takes none.
   const takes = (screen: Screen | undefined | null): screen is Screen =>
-    Boolean(screen && !screen.virtual && plugins.pluginsEnabled && PREVIEW_NUMBER);
+    Boolean(screen && plugins.pluginsEnabled && PREVIEW_NUMBER);
 
   /** What a screen's preview is loaded with, as one word: "" for a screen that takes no plugin's code, and until the
    * add-on's plugins are in. Whoever keeps a preview running follows it (GlassFaces.vue), so a plugin that was added

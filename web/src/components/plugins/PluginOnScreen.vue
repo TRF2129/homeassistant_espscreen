@@ -127,7 +127,7 @@ const reasonText = (reason: string) => (reason === "interrupted" ? t("editor.plu
       <button type="button" class="btn pd-install" :class="plugins.isSetAside(screen, plugin.id) ? 'quiet' : 'primary'" id="plugin-install" @click="plugins.toggleSetAside(screen, plugin)">
         <Icon :name="plugins.isSetAside(screen, plugin.id) ? 'check' : 'plus'" />{{ plugins.isSetAside(screen, plugin.id) ? t("editor.plugins.tray.in_tray") : t("editor.plugins.tray.stage", { screen: screen.name }) }}
       </button>
-      <p class="pd-build-note">{{ plugins.isSetAside(screen, plugin.id) ? t("editor.plugins.tray.in_tray_note") : t("editor.plugins.build_note") }}</p>
+      <p class="pd-build-note">{{ plugins.isSetAside(screen, plugin.id) ? t("editor.plugins.tray.in_tray_note") : screen.virtual ? t("editor.plugins.virtual_note") : t("editor.plugins.build_note") }}</p>
     </template>
   </div>
 </template>

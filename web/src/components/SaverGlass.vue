@@ -23,7 +23,7 @@ const pluginFace = computed(() => props.face ?? screensaver.clockPluginFace);
 const drawable = computed(() => !pluginFace.value || code.drawnBy(scr.currentScreen, pluginFace.value) !== null);
 const icon = computed(() => { const known = pluginFace.value ? plugins.saverOf(pluginFace.value) : undefined; return known?.saver.icon || known?.plugin.icon || "F0150"; });
 // This choice with the clock as its only step: what plays now is another step's, and no part of this picture.
-const asked = computed(() => (drawable.value && screensaver.saver && scr.currentScreen && !scr.currentScreen.virtual
+const asked = computed(() => (drawable.value && screensaver.saver && scr.currentScreen
   ? { screen: scr.currentScreen.id, screensaver: { ...saverChoice(screensaver.saver), ...(props.face ? { face: props.face } : {}), show: true, off: screensaver.savedOrder.filter((step) => step !== "clock") } } : null));
 const told = ref<{ for: string; packet: SaverPacket } | null>(null);
 const minute = computed(() => Math.floor(ui.now / 60000));

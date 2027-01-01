@@ -113,7 +113,7 @@ const settingRows = computed<PaletteSetting[]>(() => inv.inventory.screens.flatM
 }));
 const pluginRows = computed(() => !plugins.pluginsEnabled ? [] : plugins.index.map((plugin) => ({
   id: plugin.id, name: pluginText(plugin.name), summary: pluginText(plugin.summary), icon: plugin.icon,
-  addable: Boolean(open.value && !open.value.virtual && !plugins.installedOn(open.value, plugin.id) && !plugins.isSetAside(open.value, plugin.id)
+  addable: Boolean(open.value && !plugins.installedOn(open.value, plugin.id) && !plugins.isSetAside(open.value, plugin.id)
     && plugins.fits(plugin, open.value).ok),
 })));
 const items = computed(() => {

@@ -23,7 +23,7 @@ const stack = computed(() => groups.value.flatMap((g) => [...g.plugins, ...g.rem
 const changes = computed(() => count.value !== adds.value);
 const kb = (value: number) => editorNumber(value);
 // A 4 MB screen's slot: what is set aside together has to fit under the line, not each plugin alone.
-const small = (screen: Screen) => Boolean(screen.firmware_image ? screen.firmware_image.slot <= 2_100_000 : ["cyd", "cyd9342", "hosyond40"].includes(screen.board || ""));
+const small = (screen: Screen) => !screen.virtual && Boolean(screen.firmware_image ? screen.firmware_image.slot <= 2_100_000 : ["cyd", "cyd9342", "hosyond40"].includes(screen.board || ""));
 const over = (screen: Screen, list: Plugin[]) => small(screen) && plugins.setAsideKb(screen, list) > headroomKb(screen);
 const unready = (screen: Screen, plugin: Plugin) => !plugins.setupReady(plugin, [screen]);
 // What comes along counts for trust as well: one yes for everything that goes on.
@@ -34,8 +34,10 @@ const trust = ref(false);
 const blocked = computed(() => plugins.tray.sending || groups.value.some((g) => !plugins.trayReady(g) || over(g.screen, g.plugins) || g.plugins.some((p) => unready(g.screen, p))
   || plugins.trayAlong(g).some((row) => unready(g.screen, row.plugin)))
   || (community.value.length > 0 && !trust.value));
+const minutes = computed(() => (groups.value.every((g) => g.screen.virtual) ? "" : t("editor.plugins.tray.minutes")));
 const builds = computed(() => groups.value.length === 1
-  ? t("editor.plugins.tray.one_build", { screen: groups.value[0].screen.name })
+  ? (groups.value[0].screen.virtual ? t("editor.plugins.tray.virtual_one", { screen: groups.value[0].screen.name })
+    : t("editor.plugins.tray.one_build", { screen: groups.value[0].screen.name }))
   : t("editor.plugins.tray.builds", { n: groups.value.length }));
 async function install() { await plugins.installTray(); trust.value = false; }
 // How many plugins a screen runs once this group is built; from MANY on the tray says that this many can make it unstable.
@@ -127,7 +129,7 @@ const runsAfter = (group: (typeof groups.value)[number]) => plugins.index.filter
             <button type="button" class="btn primary pt-install" id="plugin-tray-install" :disabled="blocked" @click="install">
               <span v-if="plugins.tray.sending" class="spin" aria-hidden="true"></span>{{ changes ? t("editor.plugins.tray.build", { n: count }, count) : t("editor.plugins.tray.install", { n: count }, count) }}
             </button>
-            <p class="pt-note">{{ builds }} {{ t("editor.plugins.tray.minutes") }}</p>
+            <p class="pt-note">{{ builds }} {{ minutes }}</p>
           </div>
         </div>
       </div>

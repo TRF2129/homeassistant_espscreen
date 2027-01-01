@@ -104,7 +104,7 @@ export const usePluginsStore = defineStore("plugins", () => {
   const saverOf = (key: string) => saverTypes.value.get(key);
   /** The screensavers of the plugins this screen runs: a face of a step, or a step of its own. */
   function saversFor(screen: Screen | undefined) {
-    if (!screen || screen.virtual) return [];
+    if (!screen) return [];
     return index.value.filter((plugin) => installedOn(screen, plugin.id)).flatMap((plugin) =>
       (plugin.savers || []).map((saver) => ({ key: pluginSaverKey(plugin.id, saver.id), plugin, saver })));
   }
@@ -139,7 +139,7 @@ export const usePluginsStore = defineStore("plugins", () => {
   }
 
   // `_screen`: the screen shown, whose own plugin of this id answers (two screens may run two plugins of one id).
-  const shownScreen = () => (scr.selected && !inv.inventory.screens.find((s) => s.id === scr.selected)?.virtual ? scr.selected : "");
+  const shownScreen = () => scr.selected || "";
   // The choices of an option: its own, or those of one of the plugin's fetches (a stop's lines), asked of the add-on with
   // the tile's other options as they are kept (plugin API 0.12: typed, a list as a list, in a body so no type is lost).
   // `search`: what the person typed in a list found by searching (`search`), the fetch's {search}; asked from two
@@ -170,14 +170,14 @@ export const usePluginsStore = defineStore("plugins", () => {
   }
   // The tap actions a tile of this domain can take on this screen: those of the plugins it runs, as tap choices.
   function tapActionsFor(screen: Screen | undefined, domain: string): [string, string][] {
-    if (!screen || screen.virtual) return [];
+    if (!screen) return [];
     return index.value.filter((plugin) => installedOn(screen, plugin.id)).flatMap((plugin) =>
       (plugin.tap_actions || []).filter((action) => action.domains.includes(domain))
         .map((action) => [`plugin:${plugin.id}.${action.id}`, text(action.label)] as [string, string]));
   }
   // The top bar items of the plugins this screen runs: [{ item, label, icon, example }].
   function barItemsFor(screen: Screen | undefined) {
-    if (!screen || screen.virtual) return [];
+    if (!screen) return [];
     return index.value.filter((plugin) => installedOn(screen, plugin.id)).flatMap((plugin) =>
       (plugin.bar_items || []).map((bar) => ({ item: `plugin:${plugin.id}.${bar.id}`, label: text(bar.label), icon: bar.icon,
         example: bar.example ? text(bar.example) : "", plugin: text(plugin.name) })));
@@ -194,7 +194,9 @@ export const usePluginsStore = defineStore("plugins", () => {
     return Boolean(have && have.consent && plugin.permission_hash && have.consent !== plugin.permission_hash);
   }
 
-  const realScreens = () => inv.inventory.screens.filter((screen) => !screen.virtual);
+  // Physical and virtual screens alike: a plugin can be put on either (a virtual one keeps records for its browser
+  // preview, with no firmware build or sidecar).
+  const realScreens = () => inv.inventory.screens;
   // Whether this screen runs another plugin of the same id than the one on offer (a fork, a folder being made): no update
   // moves it there by itself; its details offer to switch.
   function otherOrigin(screen: Screen, plugin: Plugin) {
@@ -222,7 +224,6 @@ export const usePluginsStore = defineStore("plugins", () => {
   /** What a screen's row says of its plugins (the sidebar): "failed" when one did not build (not one that only waits
    *  for its screen to be back), else how many have an update, else null. */
   function newsOn(screen: Screen): "failed" | number | null {
-    if (screen.virtual) return null;
     if (failuresOn(screen).some((f) => !f.waiting)) return "failed";
     return updatesOn(screen).length || null;
   }
@@ -249,7 +250,7 @@ export const usePluginsStore = defineStore("plugins", () => {
   }
   // The tile types a screen can place: those of the plugins it runs (the library's Plugins group). A preview screen has none.
   function tilesOn(screen: Screen | undefined) {
-    if (!screen || screen.virtual) return [];
+    if (!screen) return [];
     return index.value.filter((plugin) => installedOn(screen, plugin.id)).flatMap((plugin) =>
       (plugin.tiles || []).map((tile) => ({ id: pluginTileId(plugin.id, tile.id), name: text(tile.name), tile: true,
         plugin: [text(plugin.name), stageOf(plugin) && t(`editor.plugins.stage.${stageOf(plugin)}`)].filter(Boolean).join(" · ") })));
@@ -269,7 +270,7 @@ export const usePluginsStore = defineStore("plugins", () => {
   }
   // An own-YAML screen counts as attached once the person says the line is in its YAML (the app cannot build it, so it
   // cannot check).
-  const needsAttach = (screen: Screen) => ownYaml(screen) && !attached.value[screen.node || screen.id];
+  const needsAttach = (screen: Screen) => !screen.virtual && ownYaml(screen) && !attached.value[screen.node || screen.id];
   function markAttached(screen: Screen) { attached.value[screen.node || screen.id] = true; }
   const copyAttach = (screen: Screen) => ui.copyText(attachLine(screen), undefined, "yaml");
   // The plugins file of a screen with its own YAML, as the add-on wrote it ("" until it has): the add-on pins each plugin to

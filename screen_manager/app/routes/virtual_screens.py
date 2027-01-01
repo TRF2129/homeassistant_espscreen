@@ -5,6 +5,7 @@ from aiohttp import web
 
 import screen_saver
 import virtual_settings
+import core
 from core import BUILTIN, plugin_tile, page_target
 from i18n import t
 from layout_store import Conflict
@@ -201,6 +202,8 @@ class VirtualScreens(Controller):
         self.manager.virtual_screens.delete(identifier, data.get('revision'))
         self.manager.virtual_store.forget(identifier)
         self.manager.savers.forget(virtual_settings.saver_key(identifier))
+        if core.plugins_enabled():
+            self.manager.plugins.forget_screen(identifier)
         self.manager.notify()
         return web.json_response({'removed': True, 'id': identifier})
 

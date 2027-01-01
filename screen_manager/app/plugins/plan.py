@@ -35,7 +35,7 @@ class Plan:
         # What the screen runs once this is done: grows with what comes along.
         self.on = {record['id']: entry for record in records if (entry := plugins.entry_for(record))}
         self.came_along = {record['id'] for record in records if record.get('auto')}
-        self.board = set(core.SHAPES.get(core.board_of(screen), {}).get('features') or [])
+        self.board = plugins.board_features(screen)
         self.steps, self.queue, self.choose = {}, [], []
 
     def made(self):

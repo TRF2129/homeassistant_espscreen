@@ -444,7 +444,7 @@ class StorePage:
         # something only the app knows (a feature nothing brings, a plugin it needs that does not fit, ESPHome too old).
         # The editor works out the board, PSRAM and room itself.
         features, fit = {}, {}
-        for screen in map(self.known_board, self.screens()):
+        for screen in self.plugin_screens():
             features[screen['id']] = sorted(self.features_on(screen))
             reasons = {entry.id: reason for entry in listed.values()
                        if (reason := self.fits(entry, screen)) in ('esphome', 'feature', 'needs', 'built_in')}

@@ -264,7 +264,7 @@ class Previews:
         entities hold now (plugin_reads.py), and the entities of Home Assistant they follow. A plugin whose module
         names none has no message. `examples`: the plugins whose tile is shown with its own example."""
         import plugin_examples
-        screen = self.manager.screen(inbox)
+        screen = self.manager.screen(inbox) or self.virtual_screen(inbox)
         messages, follows = [], set()
         if screen is None or not PREVIEW_NUMBER.fullmatch(str(abi or '')):
             return messages, follows
@@ -285,7 +285,7 @@ class Previews:
     async def preview_reply(self, inbox, plugin, body, example=False):
         """The same answer for a plugin's code in the preview of a screen that has it, or None for one that has not.
         `example`: the preview shows the plugin's tile with its own example."""
-        screen = self.manager.screen(inbox) if isinstance(inbox, str) else None
+        screen = (self.manager.screen(inbox) or self.virtual_screen(inbox)) if isinstance(inbox, str) else None
         if not screen or not isinstance(plugin, str) or not self.store.get(inbox, plugin) or not isinstance(body, dict):
             return None
         entry = self.entry_for(self.store.get(inbox, plugin)) if example else None

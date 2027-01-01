@@ -121,7 +121,7 @@ class Answers:
             return
         inbox = getattr(self.manager, 'aliases', {}).get(request.get('inbox'), request.get('inbox'))
         plugin = request.get('plugin')
-        screen = self.manager.screen(inbox) if isinstance(inbox, str) else None
+        screen = (self.manager.screen(inbox) or self.virtual_screen(inbox)) if isinstance(inbox, str) else None
         if not screen or not isinstance(plugin, str) or not self.store.get(inbox, plugin):
             return
         try:
