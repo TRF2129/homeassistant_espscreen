@@ -410,6 +410,17 @@ class Sounds:
             if any(sound is not None for sound in gone):
                 self.save()
 
+    def renamed(self, old, new):
+        """A screen's inbox entity got a new entity id: its choices for each kind follow it."""
+        with self.lock:
+            changed = False
+            for mine in self.kinds.values():
+                if str(old) in mine['screens'] and str(new) not in mine['screens']:
+                    mine['screens'][str(new)] = mine['screens'].pop(str(old))
+                    changed = True
+            if changed:
+                self.save()
+
 
 def sound_message(link):
     """The op `sound` (docs/SOUNDS.md): play the file of `link` once, as an alert's tone."""

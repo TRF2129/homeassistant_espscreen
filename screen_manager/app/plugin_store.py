@@ -127,6 +127,13 @@ class PluginStore:
             if self.screens.pop(inbox, None) is not None:
                 self.save()
 
+    def rename(self, old, new):
+        """A screen's inbox entity got a new entity id: its plugin records, suggestions, and per-screen secrets follow."""
+        with self.lock:
+            if old in self.screens and new not in self.screens:
+                self.screens[new] = self.screens.pop(old)
+                self.save()
+
     def everywhere(self):
         """{inbox: [records]} for every screen with plugins."""
         return {inbox: self.of(inbox) for inbox in self.screens if self.of(inbox)}
@@ -213,6 +220,25 @@ class PluginSecrets:
                 self.values.pop(k, None)
                 self.origins.pop(k, None)
             if gone:
+                self._save()
+
+    def rename_scope(self, old, new):
+        """A screen's inbox entity got a new entity id: its per-screen secrets follow the screen."""
+        with self.lock:
+            changed = False
+            for key, value in list(self.values.items()):
+                owner, input_id, scope = key.split('/', 2)
+                if scope != old:
+                    continue
+                target = self.key(owner, input_id, new)
+                if target not in self.values:
+                    self.values[target] = value
+                    if key in self.origins:
+                        self.origins[target] = self.origins[key]
+                self.values.pop(key, None)
+                self.origins.pop(key, None)
+                changed = True
+            if changed:
                 self._save()
 
     def drop_plugin(self, plugin, origin=None):

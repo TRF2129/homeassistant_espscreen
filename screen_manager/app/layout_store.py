@@ -358,7 +358,8 @@ class LayoutStore:
                 if positions != record["workspace"]["positions"]:
                     record["workspace"] = {"revision": new_id(), "positions": positions}
             records = {**self._records, inbox: record}
-            self._validate_records(records)
+            # Every other record was validated when it was read or written: check only the one this save changed.
+            self._validate_records({inbox: record})
             if records != self._records: self._replace(records)
             return deepcopy(record)
 

@@ -56,11 +56,12 @@ class Builds:
         if profiles is None:
             profiles = self.firmware.profile_names()
         line = self.build_queue
+        on_the_way = line.on_the_way()
         out = {}
         for screen in screens:
             inbox = screen['id']
             profile, _ = self.updates.resolve(screen, profiles)
-            build = next((b for b in line.on_the_way() if b.by != 'check' and (b.screen == inbox or (profile and b.file == profile))), None)
+            build = next((b for b in on_the_way if b.by != 'check' and (b.screen == inbox or (profile and b.file == profile))), None)
             if build is None:
                 continue
             view = line.view(build)

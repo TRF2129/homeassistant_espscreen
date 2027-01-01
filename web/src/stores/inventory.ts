@@ -66,14 +66,26 @@ export const useInventoryStore = defineStore("inventory", () => {
   // ---- Shared virtual screens: server inventory is authoritative; local records remain only until migration ----
   let migrationFlight: Promise<Screen[]> | null = null;
   let migrationAttempts = new Set<string>();
-  const fingerprint = (screen: Screen) => `${screen.id}:${JSON.stringify(screen)}`;
+  // A fingerprint is the id, the name and the document revision, never the whole layout: attempts live in localStorage.
+  const fingerprint = (screen: Screen) => {
+    const document = screen.page_document;
+    return `${screen.id}:${screen.name || ""}:${document?.format === "pages-v2" ? document.revision : ""}:${JSON.stringify(screen.shape || {})}`;
+  };
   try {
     const kept = JSON.parse(readStored(MIGRATION_ATTEMPTS_KEY) || "[]");
     if (Array.isArray(kept)) migrationAttempts = new Set(kept.filter((id) => typeof id === "string"));
   } catch { /* a blocked store simply starts without remembered attempts */ }
   function rememberAttempt(id: string) {
     migrationAttempts.add(id);
-    writeStored(MIGRATION_ATTEMPTS_KEY, JSON.stringify([...migrationAttempts]));
+    const live = new Set(storedVirtualScreens().map((screen) => screen.id));
+    for (const value of migrationAttempts) {
+      const screenId = value.split(":", 1)[0];
+      if (screenId && !live.has(screenId)) migrationAttempts.delete(value);
+    }
+    // Keep the stored list bounded even for a browser that somehow accumulated many attempts.
+    const kept = [...migrationAttempts].slice(-200);
+    migrationAttempts = new Set(kept);
+    writeStored(MIGRATION_ATTEMPTS_KEY, JSON.stringify(kept));
   }
   function migrationCandidates() {
     const stored = storedVirtualScreens();
@@ -216,32 +228,57 @@ export const useInventoryStore = defineStore("inventory", () => {
     return () => { followers.delete(follower); };
   }
   const arrived = () => { for (const follower of followers) follower(); };
-  let arrival = 0;
+  // Keep the existing object for a screen whose serialized view did not change, so dependents (previews, dashboards) do
+  // not see a new screen identity on every live inventory or poll.
+  function keepScreens(next: Screen[], previous: Screen[]): Screen[] {
+    if (!previous.length) return next;
+    const old = new Map(previous.map((screen) => [screen.id, screen]));
+    return next.map((screen) => {
+      const before = old.get(screen.id);
+      if (!before) return screen;
+      try { return JSON.stringify(before) === JSON.stringify(screen) ? before : screen; }
+      catch { return screen; }
+    });
+  }
+  // Two orderings, apart on purpose: `refreshSeq` orders full/light requests among themselves, `answerMark` counts every
+  // inventory that arrived (a refresh answer or a live message) so an older failure cannot mark a newer connection
+  // offline. A live message never cancels a full load of the catalogue: the full answer still lands, keeping the live
+  // screens it overlapped.
+  let refreshSeq = 0, answerMark = 0, pendingFull: number | undefined;
   async function refresh(full = true) {
-    const asked = ++arrival;
+    const asked = ++refreshSeq, before = answerMark, previousScreens = inventory.value.screens;
     try {
       const data = await getJson(full ? "inventory" : "inventory?light=1");
-      if (asked !== arrival) return;
+      if (asked !== refreshSeq) return;
+      // A light answer carries only screens and update status: drop it if anything newer arrived while it was on its way.
+      if (!full && before !== answerMark) return;
       if (data.csrf) setCsrf(data.csrf);
-      // A light poll carries only screens and update status; keep the catalogues we have.
+      // A full answer that overlapped a live message keeps the live screens while taking the catalogue from the full answer.
+      const liveScreens = full && before !== answerMark ? [...inventory.value.screens] : null;
       inventory.value = full ? data : { ...inventory.value, ...data };
       inventory.value.build_server = newerServer(data.build_server);
-      inventory.value.screens = [...data.screens || []];
+      inventory.value.screens = keepScreens(liveScreens ?? [...data.screens || []], previousScreens);
       reachable.value = true;
+      answerMark++;
       if (full) {
         loaded.value = true;
         migrateInBackground();
       }
       arrived();
     } catch {
-      if (asked === arrival) reachable.value = false;
+      if (asked === refreshSeq && before === answerMark) reachable.value = false;
+      // A full load that could not land gets another chance soon instead of waiting a poll interval.
+      if (full && !loaded.value && !pendingFull) {
+        pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);
+      }
     }
   }
   function applyLive(data: Partial<Inventory>) {
-    arrival++;
+    answerMark++;
     if (data.csrf) setCsrf(data.csrf);
+    const previousScreens = inventory.value.screens;
     inventory.value = { ...inventory.value, ...data, build_server: newerServer(data.build_server) } as Inventory;
-    inventory.value.screens = [...(data.screens || inventory.value.screens)];
+    inventory.value.screens = keepScreens([...(data.screens || previousScreens)], previousScreens);
     arrived();
   }
 

@@ -187,3 +187,10 @@ class BoardSteps:
         with self.lock:
             if self.answers.pop(str(screen), None):
                 self.save()
+
+    def renamed(self, old, new):
+        """A screen's inbox entity got a new entity id: what people said of its steps follows it."""
+        with self.lock:
+            if str(old) in self.answers and str(new) not in self.answers:
+                self.answers[str(new)] = self.answers.pop(str(old))
+                self.save()

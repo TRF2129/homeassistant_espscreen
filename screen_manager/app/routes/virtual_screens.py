@@ -30,18 +30,51 @@ def _grid(manager, identifier, record=None):
 
 
 def _check_entities(manager, identifier, document, previous, grid):
+    """Entities the add-on knows stay; a retired one only in the exact tile or bar item it already had."""
     known = {entity['id'] for entity in manager.inventory()[1]} | set(BUILTIN)
-    flat = compile_tiles(document['layout'], grid)
-    old = previous.get('layout', {}).get('pages', []) if previous else []
-    previous_grid = grid_of_record(previous) if previous else grid
-    existing = {tile['entity'] for tile in compile_tiles(previous['layout'], previous_grid)} if previous else set()
-    if any(tile['entity'] not in known and tile['entity'] not in existing and not page_target(tile['entity'])
-           and not plugin_tile(tile['entity']) for tile in flat):
+    old_pages = previous.get('layout', {}).get('pages', []) if previous else []
+    new_pages = document['layout']['pages']
+    bar_known = known | set(manager.ha.states)
+
+    def tiles_of(pages):
+        out = {}
+        for page in pages:
+            for tile in page.get('tiles', ()):
+                content = tile.get('content') or {}
+                if content.get('kind') == 'plugin':
+                    continue
+                place = tile.get('placement') or {}
+                out.setdefault(content.get('entityId'), []).append(
+                    (page.get('id'), place.get('row'), place.get('column'), place.get('columns'), place.get('rows')))
+        return out
+
+    def bars_of(pages):
+        out = {}
+        for page in pages:
+            for item in bar_items(page):
+                if item.get('type') == 'entity':
+                    out.setdefault(item.get('entity'), []).append((page.get('id'), item.get('id')))
+        return out
+
+    old_tiles, new_tiles = tiles_of(old_pages), tiles_of(new_pages)
+    for page in new_pages:
+        for tile in page.get('tiles', ()):
+            content = tile.get('content') or {}
+            entity = content.get('entityId')
+            if content.get('kind') == 'plugin' or not entity or entity in known or page_target(entity) or plugin_tile(entity):
+                continue
+            place = tile.get('placement') or {}
+            where = (page.get('id'), place.get('row'), place.get('column'), place.get('columns'), place.get('rows'))
+            if where not in old_tiles.get(entity, ()):
+                raise LayoutError(t('addon.errors.layout.entity_gone'))
+    if any(len(new_tiles.get(entity, ())) > len(old_tiles.get(entity, ())) for entity in new_tiles if entity and entity not in known):
         raise LayoutError(t('addon.errors.layout.entity_gone'))
-    old_bar = {item['entity'] for page in old for item in bar_items(page) if item['type'] == 'entity'}
-    new_bar = {item['entity'] for page in document['layout']['pages'] for item in bar_items(page) if item['type'] == 'entity'}
-    if new_bar - known - set(manager.ha.states) - old_bar:
-        raise LayoutError(t('addon.errors.top_bar.entity_gone'))
+    old_bars, new_bars = bars_of(old_pages), bars_of(new_pages)
+    for entity, items in new_bars.items():
+        if entity in bar_known:
+            continue
+        if any(where not in old_bars.get(entity, ()) for where in items) or len(items) > len(old_bars.get(entity, ())):
+            raise LayoutError(t('addon.errors.top_bar.entity_gone'))
 
 
 def _save_document(manager, identifier, data, source_grid=None):
@@ -97,6 +130,8 @@ class VirtualScreens(Controller):
 
     async def create(self, request):
         data = await request.json()
+        if not isinstance(data, dict):
+            raise LayoutError(t('addon.errors.invalid_input'))
         metadata = self.manager.virtual_screens.create(data.get('metadata', data))
         identifier = metadata['id']
         grid = _grid(self.manager, identifier)
@@ -108,8 +143,12 @@ class VirtualScreens(Controller):
         try:
             record = _save_document(self.manager, identifier, document)
         except Exception:
-            # Do not leave metadata without its initial document when creation can be rolled back cleanly.
-            self.manager.virtual_screens.delete(identifier, metadata['revision'])
+            # Do not leave metadata without its initial document when creation can be rolled back cleanly. A concurrent
+            # change to the record owns it now, so the rollback never hides the original failure.
+            try:
+                self.manager.virtual_screens.delete(identifier, metadata['revision'])
+            except LayoutError:
+                pass
             raise
         self.manager.notify()
         return web.json_response(virtual_view(self.manager, self.manager.virtual_screens.get(identifier)), status=201)
@@ -122,18 +161,36 @@ class VirtualScreens(Controller):
 
     async def update(self, request):
         data = await request.json()
+        if not isinstance(data, dict):
+            raise LayoutError(t('addon.errors.invalid_input'))
         identifier = request.match_info['id']
         revision = data.get('revision')
         if 'name' in data:
             metadata = self.manager.virtual_screens.rename(identifier, data['name'], revision)
         else:
-            metadata = self.manager.virtual_screens.update_shape(identifier, data.get('metadata', data), revision)
+            patch = data.get('metadata', data)
+            if not isinstance(patch, dict):
+                raise LayoutError(t('addon.errors.invalid_input'))
+            current = self.manager.virtual_screens.get(identifier)
+            if current is None:
+                raise LayoutError(t('addon.errors.not_paired'))
+            candidate = {**current, **patch, 'id': current['id']}
+            from virtual_screens import _metadata
+            candidate = _metadata(candidate)
+            record = self.manager.virtual_store.get(identifier)
+            if record and record.get('format') == FORMAT:
+                source = record.get('sourceGrid') or {}
+                if not takes_virtual_grid(candidate, source.get('columns'), source.get('rows')):
+                    raise LayoutError(t('addon.errors.pages.adaptation'))
+            metadata = self.manager.virtual_screens.update_shape(identifier, patch, revision)
         self.manager.notify()
         return web.json_response(virtual_view(self.manager, metadata))
 
     async def delete(self, request):
         identifier = request.match_info['id']
         data = await request.json()
+        if not isinstance(data, dict):
+            raise LayoutError(t('addon.errors.invalid_input'))
         metadata = self.manager.virtual_screens.get(identifier)
         if not metadata:
             raise web.HTTPNotFound()
@@ -161,11 +218,15 @@ class VirtualScreens(Controller):
     async def migrate(self, request):
         """Import one browser-local record without overwriting an existing shared id."""
         data = await request.json()
-        metadata = data.get('metadata')
+        metadata = data.get('metadata') if isinstance(data, dict) else None
         if not isinstance(metadata, dict):
             raise LayoutError(t('addon.errors.invalid_input'))
         identifier = metadata.get('id')
-        if self.manager.virtual_screens.get(identifier):
+        try:
+            existing = self.manager.virtual_screens.get(identifier)
+        except ValueError:
+            existing = None
+        if existing:
             raise MetadataConflict('Virtual screen already exists.')
         created = self.manager.virtual_screens.create(metadata)
         try:
@@ -179,7 +240,10 @@ class VirtualScreens(Controller):
                 document['workspace'] = {**stored['workspace'], 'revision': ''}
             record = _save_document(self.manager, identifier, document, stored.get('sourceGrid'))
         except Exception:
-            self.manager.virtual_screens.delete(identifier, created['revision'])
+            try:
+                self.manager.virtual_screens.delete(identifier, created['revision'])
+            except LayoutError:
+                pass
             raise
         self.manager.notify()
         return web.json_response(virtual_view(self.manager, self.manager.virtual_screens.get(identifier)), status=201)

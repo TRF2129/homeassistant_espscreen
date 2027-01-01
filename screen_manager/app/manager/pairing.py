@@ -84,11 +84,15 @@ class Pairing:
         self.page_capabilities.forget(old)
         self.page_values.pop(old, None)
         self.icons.renamed(old, new)
+        self.plugins.renamed(old, new)
+        self.sounds.renamed(old, new)
+        self.board_steps.renamed(old, new)
         if self.updates.renamed(old, new):
             moved.append('update history')
         for store in (self.sent, self.status, self.last, self.pinged):
             store.pop(old, None)
         self.aliases = {**{key: (new if value == old else value) for key, value in self.aliases.items()}, old: new}
+        self.removed.discard(new)
         self._inbox_devices.pop(old, None)
         LOG.info('Screen %s now reports as %s%s', old, new, f"; moved its {' and '.join(moved)}" if moved else '')
         if moved:
@@ -106,8 +110,15 @@ class Pairing:
         self.page_capabilities.forget(inbox)
         self.page_values.pop(inbox, None)
         self.updates.forget(inbox)
-        for store in (self.sent, self.status, self.last, self.pinged, self.published, self.retry_at, self.retries):
+        for store in (self.sent, self.status, self.last, self.pinged, self.published, self.retry_at, self.retries,
+                      self.failed_rounds, self.owed):
             store.pop(inbox, None)
+        # A pass still running for this inbox must not write its state back or keep trying: cancel it now, and remember
+        # the inbox is gone so a pass that wakes before its cancellation lands exits too.
+        self.removed.add(inbox)
+        task = self.passes.pop(inbox, None)
+        if task is not None and not task.done():
+            task.cancel()
         self.aliases = {key: value for key, value in self.aliases.items() if inbox not in (key, value)}
         self._inbox_devices.pop(inbox, None)
         self._screens_key = None

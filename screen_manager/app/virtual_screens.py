@@ -17,7 +17,7 @@ import atomic
 from page_layout import new_id
 from layout_store import Conflict
 from preview_limits import valid_canvas
-from core import SHAPES
+from core import SHAPES, board_shape
 
 VERSION = 1
 ID = re.compile(r'virtual\.[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?')
@@ -90,7 +90,18 @@ def _metadata(value, *, creating=False):
     board = value.get('board', 'virtual720')
     if not isinstance(board, str) or not re.fullmatch(r'[a-z0-9-]{1,40}', board):
         raise ValueError('Invalid virtual screen board.')
-    return {'id': identifier, 'name': name.strip(), 'shape': _shape(value.get('shape')),
+    shape = _shape(value.get('shape'))
+    if 'board' in shape and shape['board'] != board:
+        raise ValueError('Invalid virtual screen board.')
+    if board in SHAPES:
+        side = board_shape(SHAPES[board], orientation)
+        if not side.get('width'):
+            raise ValueError('Invalid virtual screen shape.')
+        if shape['width'] != side['width'] or shape['height'] != side['height']:
+            raise ValueError('Invalid virtual screen shape.')
+        if not takes_virtual_grid({'board': board, 'orientation': orientation, 'shape': shape}, shape['columns'], shape['rows']):
+            raise ValueError('Invalid virtual screen shape.')
+    return {'id': identifier, 'name': name.strip(), 'shape': shape,
             'board': board, 'orientation': orientation,
             'revision': new_id() if creating else value.get('revision')}
 
@@ -100,8 +111,16 @@ class VirtualScreens:
         self.path = Path(path)
         self._mutex = threading.RLock()
         self._records = {}
+        self._stamp = None
         with self._locked():
             self._reload()
+
+    def _file_stamp(self):
+        try:
+            stat = self.path.stat()
+            return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+        except OSError:
+            return None
 
     @contextmanager
     def _locked(self):
@@ -116,6 +135,9 @@ class VirtualScreens:
                     fcntl.flock(lock, fcntl.LOCK_UN)
 
     def _reload(self):
+        stamp = self._file_stamp()
+        if stamp == self._stamp:
+            return
         data = atomic.read_json(self.path, VERSION)
         records = (data or {}).get('screens', {})
         if not isinstance(records, dict):
@@ -123,10 +145,12 @@ class VirtualScreens:
         self._records = {key: _metadata(value) for key, value in records.items()}
         if any(key != value['id'] for key, value in self._records.items()):
             raise ValueError('Invalid virtual screen registry id.')
+        self._stamp = stamp
 
     def _replace(self, records):
         atomic.write_json(self.path, {'version': VERSION, 'screens': records}, separators=(',', ':'))
         self._records = deepcopy(records)
+        self._stamp = self._file_stamp()
 
     def list(self):
         with self._locked():

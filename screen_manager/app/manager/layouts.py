@@ -27,6 +27,7 @@ LOG = logging.getLogger('screen_manager')
 class Layouts:
     def boot_layouts(self):
         self._compiled_records, self._compiled_layouts = None, {}
+        self._compiled_cache = {}
         self._compiled_store_stamp = object()
         self._migration_metadata = None
         # The layout snapshot each screen's sensor already carries, so it is only written when it changes.
@@ -52,7 +53,7 @@ class Layouts:
         key = {inbox: (record['revision'], record.get('settings')) for inbox, record in records.items()
                if record['format'] == PAGE_FORMAT}
         if key != self._compiled_records:
-            self._compiled_layouts = CompiledLayouts(records)
+            self._compiled_layouts = CompiledLayouts(records, self._compiled_cache)
             self._compiled_records = key
         self._compiled_store_stamp = stamp
         return self._compiled_layouts

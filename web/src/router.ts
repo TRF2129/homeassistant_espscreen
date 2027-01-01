@@ -50,11 +50,19 @@ router.afterEach((to, from) => { if (to.path !== from.path) window.scrollTo(0, 0
 // mirrored into the hash of the page around it (same origin through ingress, so the browser allows it; replaceState,
 // so Back and Forward stay the iframe's own): the address bar reads /app/<slug>#/screens/..., can be copied, and a page
 // that starts at the overview goes back to what that hash, or else what this tab last had (sessionStorage), says.
+// Dashboard routes stay only in the iframe. Home Assistant owns #/dashboard/... in its outer window for Lovelace, so
+// mirroring one there navigates the whole tab to a Lovelace dashboard instead of opening the Tessera screen.
 // An address the iframe itself has (#/screens/..., an old #settings) wins: it is there, and nothing is restored over
 // it; a tab whose last address was the overview stays there. (The router has already read the iframe's address when
 // restoreKeptRoute runs: a bare one is `/` by then.) Outside a frame, and in a frame of another origin, only the tab's
 // storage is used.
 const KEPT = "esp-screens.route";
+function isDashboardPath(path: string): boolean {
+  try {
+    const name = router.resolve(path).name;
+    return name === "dashboard" || name === "dashboards";
+  } catch { return false; }
+}
 const outer = (() => {
   try { return window.top && window.top !== window && window.top.location.origin === location.origin ? window.top : null; } catch { return null; }
 })();
@@ -63,13 +71,20 @@ router.afterEach((to, from) => {
   // would write over the address this tab had before the reload, which restoreKeptRoute is about to read.
   if (from === START_LOCATION && to.path === "/") return;
   try { sessionStorage.setItem(KEPT, to.fullPath); } catch { /* storage may be off */ }
-  try { outer?.history.replaceState(outer.history.state, "", `${outer.location.pathname}${outer.location.search}#${to.fullPath}`); } catch { /* not ours to write */ }
+  if (!isDashboardPath(to.fullPath)) {
+    try { outer?.history.replaceState(outer.history.state, "", `${outer.location.pathname}${outer.location.search}#${to.fullPath}`); } catch { /* not ours to write */ }
+  }
 });
 export async function restoreKeptRoute() {
   if (router.currentRoute.value.path !== "/") return;
-  let kept: string | null = null;
-  try { const hash = outer?.location.hash ?? ""; if (hash.startsWith("#/")) kept = hash.slice(1); } catch { /* not ours to read */ }
-  if (!kept) { try { kept = sessionStorage.getItem(KEPT); } catch { /* storage may be off */ } }
+  let outerKept: string | null = null;
+  let storedKept: string | null = null;
+  try { const hash = outer?.location.hash ?? ""; if (hash.startsWith("#/")) outerKept = hash.slice(1); } catch { /* not ours to read */ }
+  try { storedKept = sessionStorage.getItem(KEPT); } catch { /* storage may be off */ }
+  // A dashboard is kept in this tab's storage, never read back from the outer hash: that hash belongs to Home
+  // Assistant and may name a Lovelace dashboard. An explicit outer editor hash keeps its priority; only an outer
+  // Lovelace dashboard hash is ignored. Without one, this tab's stored Tessera route is restored, dashboard included.
+  const kept = outerKept && !isDashboardPath(outerKept) ? outerKept : storedKept;
   if (kept && kept !== "/") await router.replace(kept);
 }
 

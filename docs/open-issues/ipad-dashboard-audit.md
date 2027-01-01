@@ -65,10 +65,11 @@ several persistence defects outside the new presets.
 - The dashboard firmware key includes saved revision, grid, board and display fields. Overlapping wake-lock requests
   keep only the latest sentinel and release stale ones.
 - Previously valid large saved canvases remain readable. New and edited canvases use the shared side and area limits.
+- Reported on 2027-01-01: choosing a Tessera dashboard in Home Assistant's frame opened Lovelace instead. The editor mirrored its `#/dashboard/...` route into the outer window, whose dashboard hash belongs to Home Assistant. Dashboard routes now remain in the ingress page and reload from tab storage without reading that outer hash; ordinary editor route mirroring is unchanged.
 - Standalone dashboard links preserve the ingress root instead of copying Home Assistant's outer route. The dedicated
   `/dashboards/` page has its own small non-Vue entry and shows only dashboard buttons, without Home Assistant's interface
-  or the editor's background work. The editor launcher copies that direct address and offers local QR codes. Virtual dashboards hide their floating header and control prompt; physical dashboards retain explicit
-  device-control confirmation. Existing and new virtual screens share the clean presentation, without a metadata migration.
+  or the editor's background work. The editor launcher copies that direct address and offers local QR codes. Virtual dashboards fill the screen with the same floating header standing back after six seconds and the same
+  explicit device-control confirmation as physical dashboards. Existing and new virtual screens share the clean presentation, without a metadata migration.
 
 ## Verification completed
 

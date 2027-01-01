@@ -39,7 +39,8 @@ async function toggleControl() {
   stir();
 }
 const native = computed(() => screen.value?.virtual === true);
-const walk = computed(() => ({ control: control.value && !native.value }));
+// A virtual screen is a browser canvas, but it is still a dashboard: taps can control Home Assistant when enabled.
+const walk = computed(() => ({ control: control.value }));
 const ready = ref(false), failed = ref(""), round = ref(0);
 // Another screen in the same component starts with a clean slate, not the last screen's error or first frame.
 watch(() => ui.dashboardScreen, () => { control.value = false; ready.value = false; failed.value = ""; note.value = ""; round.value += 1; });
@@ -86,7 +87,7 @@ async function keepAwake() {
       lock = next;
       if (previous && previous !== next) await previous.release().catch(() => {});
     } else await next.release();
-  } catch { if (flight === lockFlight) lock = null; }
+  } catch { if (flight === lockFlight) { lock = null; lockWanted = false; } }
 }
 watch(seen, (now) => {
   if (now === "hidden") { lockWanted = false; lockFlight++; void lock?.release().catch(() => {}); lock = null; }
@@ -98,7 +99,7 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
 
 <template>
   <div class="dashboard" :class="{ native: native }" :style="colours" @pointerdown="stir">
-    <ConnectionBar v-if="!native" class="dashboard-conn" />
+    <ConnectionBar class="dashboard-conn" />
     <!-- The glass itself, as the screen's own firmware draws it, under a finger as on the panel. -->
     <template v-if="inv.loaded && screen && document && glass && who.able && !failed">
       <div class="dashboard-glass" :style="{ width, aspectRatio: `${glass.width} / ${glass.height}` }">
@@ -108,7 +109,7 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
           @failed="(message, final) => { if (final) failed = message; else say(message); }" />
         <span v-if="!ready" class="dashboard-wait" role="status"><span class="spin" aria-hidden="true"></span>{{ t("editor.preview.drawing") }}</span>
       </div>
-      <header v-if="!native" class="dashboard-head" :class="{ idle: !lively }" @pointerenter="stir">
+      <header class="dashboard-head" :class="{ idle: !lively }" @pointerenter="stir">
         <span class="dashboard-name">{{ screen.name }}<small v-if="screen.virtual">{{ t("editor.preview.virtual") }}</small><small v-if="!control" class="look-only">{{ t("editor.dashboard.look_only") }}</small></span>
         <span class="dashboard-keys">
           <button type="button" class="dashboard-key" :class="{ on: control }" id="dashboard-control" :aria-pressed="control"
@@ -117,7 +118,7 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
           <button type="button" class="dashboard-key" id="dashboard-exit" :title="t('editor.dashboard.exit')" :aria-label="t('editor.dashboard.exit')" @click="leave"><Icon name="close" /></button>
         </span>
       </header>
-      <p v-if="note && !native" class="dashboard-note" role="status">{{ note }}</p>
+      <p v-if="note" class="dashboard-note" role="status">{{ note }}</p>
     </template>
     <!-- What cannot run: said once, with the way out. -->
     <div v-else class="dashboard-panel" role="status">

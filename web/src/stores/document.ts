@@ -553,7 +553,9 @@ export const useDocumentStore = defineStore("document", () => {
     conflict.value = false;
     if (workspaceDirty.value) {
       clearTimeout(mapTimer);
-      await saveWorkspace();
+      // The layout save carries the workspace too when both are dirty; when only the map moved, save just the map.
+      if (dirty.value) await save();
+      else await saveWorkspace();
     } else await save();
   }
 

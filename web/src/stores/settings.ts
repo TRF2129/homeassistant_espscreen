@@ -57,7 +57,10 @@ export const useSettingsStore = defineStore("settings", () => {
   }
 
   function setSetting(key: string, value: any, delay: number) {
-    if (scr.currentScreen?.virtual) return;
+    if (scr.currentScreen?.virtual) {
+      ui.toast(t("editor.preview.shared"));
+      return;
+    }
     // One screen's changes at a time: the ones for the screen shown before go out first.
     if (target && target !== scr.selected && Object.keys(queue.value).length) {
       flushSettings();

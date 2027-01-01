@@ -70,18 +70,22 @@ describe("the dashboard", () => {
     expect(wrapper.find(".dashboard-glass").attributes("style")).toContain("480 / 480");
   });
 
-  it("shows an iPad dashboard without header, control prompt or connection chrome", async () => {
+  it("keeps the dashboard chrome and control key on an iPad dashboard, so it is never a dead end", async () => {
     home([screen({ id: "virtual.ipad", name: "iPad", virtual: true })]);
     await useUiStore().openDashboard("virtual.ipad");
     const wrapper = mount(DashboardView);
     await flushPromises();
     expect(wrapper.find(".dashboard").classes()).toContain("native");
-    expect(wrapper.find(".dashboard-head").exists()).toBe(false);
-    expect(wrapper.find("#dashboard-control").exists()).toBe(false);
-    expect(wrapper.find(".dashboard-conn").exists()).toBe(false);
-    expect(wrapper.find(".dashboard-name").exists()).toBe(false);
+    expect(wrapper.find(".dashboard-head").exists()).toBe(true);
+    expect(wrapper.find("#dashboard-control").exists()).toBe(true);
+    expect(wrapper.find("#dashboard-exit").exists()).toBe(true);
+    expect(wrapper.find(".dashboard-name").text()).toContain("iPad");
     expect(preview(wrapper).props("walk")).toEqual({ control: false });
-    expect(question.value).toBeNull();
+    // Taps can be enabled here as on any other dashboard.
+    await wrapper.find("#dashboard-control").trigger("click");
+    answer(true);
+    await flushPromises();
+    expect(preview(wrapper).props("walk")).toEqual({ control: true });
   });
 
   it("starts read-only and asks before taps control devices, without keeping that choice", async () => {

@@ -4,20 +4,13 @@
 // while something builds. Importing a module starts nothing, so a test imports any of them and starts only what it
 // tests, and a store starts only through its start. Started once; the returned function stops all of it again.
 import { startDrag } from "./drag";
-import { router } from "./router";
-import { useInventoryStore } from "./stores/inventory";
-import { useRegionStore } from "./stores/region";
 import { useSessionStore } from "./stores/session";
 
 let running: (() => void) | null = null;
 export function boot() {
   if (running) return running;
-  // The standalone launcher needs only the shared list and its language, not the editor's builds, plugins or drafts.
-  if (router.currentRoute.value.name === "dashboards") {
-    const stops = [useRegionStore().start(), useInventoryStore().start()];
-    running = () => { running = null; for (const stop of stops.reverse()) stop(); };
-    return running;
-  }
+  // The lightweight no-editor chooser lives at dashboards.html; the SPA route opens the normal editor session, which
+  // keeps the router guard, drafts, builds and the main view working if a dashboard link is followed from it.
   const stops = [useSessionStore().start(), startDrag()];
   running = () => { running = null; for (const stop of stops.reverse()) stop(); };
   return running;

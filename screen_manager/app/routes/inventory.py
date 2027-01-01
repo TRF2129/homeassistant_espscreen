@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 import json
+import time
 
 from aiohttp import web
 
@@ -122,6 +123,10 @@ class Inventory(Controller):
                 screen, entities, self.manager.ha.states, self.manager.registry_index())) for screen in payload['screens']}}
         return web.json_response(payload)
 
+    # How often an open stream recomputes its payload when nothing called notify(): time-varying fields only (a
+    # screen's Wi-Fi falling, a pending profile appearing on the network), so an idle editor costs no inventory walk.
+    STREAM_HEARTBEAT = 15
+
     async def events(self, request):
         """Server-sent events: pushes the light inventory whenever it changes, so the page need not poll."""
         response = web.StreamResponse(headers={'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store',
@@ -130,20 +135,24 @@ class Inventory(Controller):
         wake, sent = asyncio.Event(), None
         wake.set()  # first event goes out right away
         self.manager.listeners.add(wake)
+        seen_mark, checked = -1, 0.0
         try:
             while True:
-                # Sync results are pushed at once; updater phases are picked up by the 3 s check.
+                # Sync results are pushed at once; everything else is looked at again on the slow heartbeat.
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(wake.wait(), 3)
                 wake.clear()
-                body = json.dumps(self.changing(), ensure_ascii=False)
-                if body != sent:
-                    await response.write(f'data: {body}\n\n'.encode())
-                    sent = body
-                else:
-                    # A ping the page hears (a comment it would not), so it knows a stream gone silent is dead
-                    # (web/src/stores/inventory.ts SILENT_MS); an older page's onmessage never sees it.
-                    await response.write(b'event: ping\ndata: {}\n\n')
+                now = time.monotonic()
+                if self.manager.change_mark != seen_mark or now - checked >= self.STREAM_HEARTBEAT:
+                    seen_mark, checked = self.manager.change_mark, now
+                    body = json.dumps(self.changing(), ensure_ascii=False)
+                    if body != sent:
+                        await response.write(f'data: {body}\n\n'.encode())
+                        sent = body
+                        continue
+                # A ping the page hears (a comment it would not), so it knows a stream gone silent is dead
+                # (web/src/stores/inventory.ts SILENT_MS); an older page's onmessage never sees it.
+                await response.write(b'event: ping\ndata: {}\n\n')
         except (ConnectionResetError, asyncio.CancelledError):
             pass
         finally:

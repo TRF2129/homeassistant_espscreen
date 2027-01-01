@@ -22,6 +22,7 @@ pixel.
 import asyncio
 import contextlib
 from dataclasses import dataclass, field
+import itertools
 import json
 import logging
 import os
@@ -98,6 +99,7 @@ class FaceDrawer:
         self.lock, self.line, self.count = asyncio.Lock(), 0, 0
         self.told = set()  # the plugins' code this process has
         self.owed = [], []  # the answers the firmware is still to get, packets and pictures, and what is still being fetched
+        self.owed_ids = itertools.count(1)
         self.fetching = set()
 
     # ---- The process ----
@@ -160,6 +162,8 @@ class FaceDrawer:
     def stop(self):
         process, self.process = self.process, None
         self.owed = [], []
+        for task in list(self.fetching):
+            task.cancel()
         if self.resting:
             self.resting.cancel()
             self.resting = None
@@ -236,22 +240,30 @@ class FaceDrawer:
         # Awaited first and then put down: what is owed by then is another list than when it was asked.
         async def reply(asked):
             packet = await self._reply(question, asked)  # None as well: then nothing waits for it any more
-            self.owed[0].append({'to': asked['to'], 'packet': packet})
+            self.owed[0].append({'_key': next(self.owed_ids), 'to': asked['to'], 'packet': packet})
 
         async def picture(image):
             found = await self._picture(question, image)
-            self.owed[1].append({'to': image['to'], **found})
+            self.owed[1].append({'_key': next(self.owed_ids), 'to': image['to'], **found})
         for work in (*map(reply, answer['asks']), *map(picture, answer['images'])):
             task = asyncio.get_running_loop().create_task(work)
             self.fetching.add(task)
             task.add_done_callback(self.fetching.discard)
 
     def _hand_over(self, standing):
-        """The answers that came in: a plugin's with any question, a picture's only while its page stands."""
+        """The answers that came in: a plugin's with any question, a picture's only while its page stands.
+
+        Items are told apart by the id they were queued under, never by dictionary equality: two pictures for the same
+        place can carry identical packets and both belong to the firmware that asked.
+        """
         packets, pixels = self.owed
-        later = [] if standing else [one for one in packets if one['packet'] and one['packet'].get('op') != 'plugin']
-        self.owed = later, [] if standing else pixels
-        return {'packets': [one for one in packets if one not in later], 'pixels': pixels if standing else []}
+        keep = set() if standing else {one['_key'] for one in packets if one['packet'] and one['packet'].get('op') != 'plugin'}
+        handed, rest = [], []
+        for one in packets:
+            (rest if one['_key'] in keep else handed).append(one)
+        self.owed = rest, [] if standing else pixels
+        return {'packets': [{k: v for k, v in one.items() if k != '_key'} for one in handed],
+                'pixels': [{k: v for k, v in one.items() if k != '_key'} for one in (pixels if standing else [])]}
 
     async def _reply(self, question, asked):
         try:

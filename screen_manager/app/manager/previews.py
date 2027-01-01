@@ -42,9 +42,13 @@ class Previews:
     def preview_owner(self, revision, owner, shape=None):
         """The cached preview revision only for the editor screen and glass that compiled it.
 
-        Older revisionless questions keep their explicit legacy path. A named revision with no owner, an unknown or
-        evicted revision, or another screen's owner is refused before a layout or action can be selected.
+        A question with no revision at all (an older caller that names none) keeps its explicit legacy path. A named
+        revision with no owner, an unknown or evicted revision, or another screen's owner is refused before a layout or
+        action can be selected. Shapes are compared on the fields both carry, so a caller that names the glass by its
+        size (the app-side drawer's picture question) is still held to the glass the layout was compiled for.
         """
+        if revision is None or revision == '':
+            return ''
         if not isinstance(revision, str) or not preview_images.REVISION.fullmatch(revision):
             raise ValueError('A current preview revision is required.')
         if revision not in self.preview_layouts:
@@ -52,8 +56,13 @@ class Previews:
         expected = self.preview_owners.get(revision)
         if not isinstance(owner, str) or not owner or expected != owner:
             raise ValueError('This preview belongs to another screen; draw it again before asking.')
-        if shape is not None and self.preview_contexts.get(revision, {}).get('shape') != shape:
-            raise ValueError('This preview changed shape; draw it again before asking.')
+        if shape is not None:
+            wanted = self.preview_contexts.get(revision, {}).get('shape') or {}
+            if (shape.get('width'), shape.get('height')) != (wanted.get('width'), wanted.get('height')):
+                raise ValueError('This preview changed shape; draw it again before asking.')
+            for key in ('columns', 'rows', 'dpi', 'look', 'board', 'inks'):
+                if key in shape and key in wanted and shape.get(key) != wanted.get(key):
+                    raise ValueError('This preview changed shape; draw it again before asking.')
         return revision
 
     def keep_preview(self, revision, tiles, screen, record, owner="", context=None):

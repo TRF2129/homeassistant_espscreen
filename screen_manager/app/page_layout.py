@@ -82,12 +82,35 @@ class CompiledLayouts(Mapping):
 
     Construct once per committed content revision. Callers get their own values,
     so mutating an old API projection cannot edit the document or this cache.
+    `cache`: optional {inbox: (signature, projection, legacy)} shared across rebuilds, so a save of one screen does not
+    validate and compile every other screen again.
     """
-    def __init__(self, records):
-        self._values = {key: legacy_projection(record, require_representable=False)
-                        for key, record in records.items() if record['format'] == FORMAT}
-        self._legacy = {key for key, record in records.items()
-                        if record['format'] == FORMAT and legacy_compatible(record['layout'], grid_of_record(record))}
+    def __init__(self, records, cache=None):
+        self._values, self._legacy = {}, set()
+        for key, record in records.items():
+            if record['format'] != FORMAT:
+                continue
+            signature = None
+            if cache is not None:
+                signature = (record['revision'], fingerprint(record.get('settings')),
+                             record.get('sourceGrid'), record.get('format'))
+                found = cache.get(key)
+                if found and found[0] == signature:
+                    self._values[key] = found[1]
+                    if found[2]:
+                        self._legacy.add(key)
+                    continue
+            projection = legacy_projection(record, require_representable=False)
+            legacy = legacy_compatible(record['layout'], grid_of_record(record))
+            self._values[key] = projection
+            if legacy:
+                self._legacy.add(key)
+            if cache is not None:
+                cache[key] = (signature, projection, legacy)
+        if cache is not None:
+            for key in list(cache):
+                if key not in records or records[key]['format'] != FORMAT:
+                    cache.pop(key, None)
 
     def __getitem__(self, key): return deepcopy(self._values[key])
     def __iter__(self): return iter(self._values)

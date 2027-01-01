@@ -67,6 +67,8 @@ class Delivery:
         # Each screen's running pass of the sync loop, and what changed meanwhile for its next (start_pass); None: all of it.
         self.passes, self.owed = {}, {}
         self.failed_rounds = {}  # inbox: rounds in a row that failed (breathe)
+        # A screen removed this run: its id stays here so a pass that was under way stops writing state for it.
+        self.removed = set()
 
     def page_sender(self, inbox, screen):
         if inbox not in self.page_senders:
@@ -470,6 +472,8 @@ class Delivery:
         """One screen's pass in a task of its own. While its last one still runs, what changed waits for the next: the
         running one's end wakes the loop again."""
         inbox = screen['id']
+        # The sync loop only hands over screens that exist now: one left in `removed` is a live screen again.
+        self.removed.discard(inbox)
         owed = self.owed.pop(inbox, set())
         mine = None if dirty is None or owed is None else set(dirty) | owed
         running = self.passes.get(inbox)
@@ -495,6 +499,8 @@ class Delivery:
         """Sends one screen what it lacks. True when the editor has something new to show of it."""
         changed = False
         inbox = screen['id']
+        if inbox in self.removed:
+            return False
         before = self.status.get(inbox)
         if not screen['online']:
             self.sent.pop(inbox, None)
@@ -527,6 +533,8 @@ class Delivery:
             if pings and inbox in self.sent and now - self.pinged.get(inbox, 0) >= KEEPALIVE_SECONDS:
                 await self.ping(inbox, screen)
         except Exception as error:
+            if inbox in self.removed:
+                return False
             self.sent.pop(inbox, None)
             if inbox in self.page_senders:
                 # An answer that did not come says nothing of what the screen holds (docs/PAGES.md).
@@ -549,6 +557,8 @@ class Delivery:
         until = time.monotonic() + min(RETRY_MOST_SECONDS, 2 ** min(failures - 1, 10))
         while (left := until - time.monotonic()) > 0:
             await asyncio.sleep(min(1, left))
+            if inbox in self.removed:
+                return
             now = self.screen(inbox) or {}
             if (now.get('online'), now.get('status')) != (screen.get('online'), screen.get('status')):
                 return

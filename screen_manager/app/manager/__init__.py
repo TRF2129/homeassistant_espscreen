@@ -38,6 +38,8 @@ class Manager(Builds, Previews, Grids, Screens, Pairing, Registry, Settings, Lay
     def __init__(self, ha, path):
         self.ha, self.path = ha, Path(path)
         self.listeners = set()  # asyncio.Event per open /api/events stream
+        # Bumped on every notify(): the inventory stream recomputes its payload only when it moved (or on a slow heartbeat).
+        self.change_mark = 0
         # In this order: a subject may use what one before it set up.
         self.boot_builds()
         self.boot_previews()
@@ -65,6 +67,7 @@ class Manager(Builds, Previews, Grids, Screens, Pairing, Registry, Settings, Lay
         self.boot_layouts()
 
     def notify(self):
+        self.change_mark += 1
         for listener in self.listeners:
             listener.set()
 

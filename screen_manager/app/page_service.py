@@ -184,17 +184,56 @@ class Saving:
         if missing: raise LayoutError(t(f'addon.errors.layout.{missing}_not_built'))
 
     def check_entities(self):
-        """An entity Home Assistant no longer has stays where it was, and comes nowhere new."""
+        """An entity Home Assistant no longer has stays where it was, and comes nowhere new.
+
+        A retired entity keeps the exact tiles it already had (same page and cells, same count) and the exact top-bar
+        items on the same page; adding another copy, moving one, or putting it on another page is refused as new.
+        """
         manager = self.manager
         known = {e['id'] for e in manager.inventory()[1]} | set(BUILTIN)
-        there = {tile['entity'] for tile in manager.layouts.get(self.inbox, {}).get('tiles', [])}
-        # A plugin's tile has no entity behind it: a plugin the screen lacks draws a placeholder, never an error.
-        if any(entity not in known and entity not in there and not page_target(entity) and not plugin_tile(entity)
-               for entity in (tile['entity'] for tile in self.flat['tiles'])):
+        before = self.kept['layout']['pages'] if self.kept else []
+        bar_known = known | set(manager.ha.states)
+
+        def tiles_of(pages):
+            out = {}
+            for page in pages:
+                for tile in page.get('tiles', ()):
+                    content = tile.get('content') or {}
+                    if content.get('kind') == 'plugin':
+                        continue
+                    place = tile.get('placement') or {}
+                    where = (page.get('id'), place.get('row'), place.get('column'), place.get('columns'), place.get('rows'))
+                    out.setdefault(content.get('entityId'), []).append(where)
+            return out
+
+        def bars_of(pages):
+            out = {}
+            for page in pages:
+                for item in bar_items(page):
+                    if item.get('type') == 'entity':
+                        out.setdefault(item.get('entity'), []).append((page.get('id'), item.get('id')))
+            return out
+
+        old_tiles, new_tiles = tiles_of(before), tiles_of(self.document['pages'])
+        old_bars, new_bars = bars_of(before), bars_of(self.document['pages'])
+        for page in self.document['pages']:
+            for tile in page.get('tiles', ()):
+                content = tile.get('content') or {}
+                entity = content.get('entityId')
+                if content.get('kind') == 'plugin' or not entity or entity in known or page_target(entity) or plugin_tile(entity):
+                    continue
+                place = tile.get('placement') or {}
+                where = (page.get('id'), place.get('row'), place.get('column'), place.get('columns'), place.get('rows'))
+                if where not in old_tiles.get(entity, ()):
+                    raise LayoutError(t('addon.errors.layout.entity_gone'))
+        if any(len(new_tiles.get(entity, ())) > len(old_tiles.get(entity, ()))
+               for entity in new_tiles if entity and entity not in known):
             raise LayoutError(t('addon.errors.layout.entity_gone'))
-        in_bar = bar_entity_ids(self.kept['layout']) if self.kept else set()
-        if bar_entity_ids(self.document) - known - set(manager.ha.states) - in_bar:
-            raise LayoutError(t('addon.errors.top_bar.entity_gone'))
+        for entity, items in new_bars.items():
+            if entity in bar_known:
+                continue
+            if any(where not in old_bars.get(entity, ()) for where in items) or len(items) > len(old_bars.get(entity, ())):
+                raise LayoutError(t('addon.errors.top_bar.entity_gone'))
 
 
 def fits_the_old_protocol(record):

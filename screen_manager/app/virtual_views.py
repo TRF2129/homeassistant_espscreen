@@ -19,11 +19,11 @@ def virtual_view(manager, metadata):
     board = SHAPES.get(metadata['board']) or {}
     shape = {**board_shape(board, metadata['orientation']), **deepcopy(metadata['shape'])}
     if board:
+        shape['board'] = metadata['board']
         shape['catalog'] = deepcopy(board.get('catalog') or {})
         shape['inks'] = inks_at_first(board)
-    if record and record.get('format') == FORMAT:
-        source = grid_of_record(record)
-        shape.update(columns=source.columns, rows=source.rows)
+    if grid:
+        shape.update(columns=grid.columns, rows=grid.rows)
     document = document_view(record)
     projection = legacy_projection(record, require_representable=False) if record and record.get('format') == FORMAT else {
         'title': metadata['name'], 'pages': 1, 'tiles': [], 'header': {'items': []}}

@@ -81,6 +81,13 @@ class Files:
             self.secrets.drop_scope(record['id'], inbox)
             if not self.store.in_use(record['id']):
                 self.secrets.drop_plugin(record['id'])
+        # Suggestions and answers for this screen go with it too.
+        self.store.forget_screen(inbox)
+
+    def renamed(self, old, new):
+        """A screen's inbox entity got a new entity id: its plugin records, suggestions and secrets follow it."""
+        self.store.rename(old, new)
+        self.secrets.rename_scope(old, new)
 
     def set_secret(self, plugin, input_id, value):
         """A secret for every screen, for the plugin of this id the editor lists (its origin keeps it from a fork)."""

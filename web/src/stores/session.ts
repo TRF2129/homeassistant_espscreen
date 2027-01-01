@@ -143,14 +143,22 @@ export const useSessionStore = defineStore("session", () => {
     inv.inventory.screens.push(created);
     // The answer authorized leaving the snapshot that was open then, not edits made while creation was on its way or
     // another screen selected meanwhile. A clean current draft can still open the created screen normally.
-    if ((!previous || scr.selected === previous) && JSON.stringify(doc.document) === previousDocument) {
-      settings.leaveScreen();
-      drafts.forget(previous);
-      doc.closeDocument();
-      scr.selected = created.id;
-      doc.openDocument(created);
-      await ui.go("");
+    const unchanged = (!previous || scr.selected === previous) && JSON.stringify(doc.document) === previousDocument;
+    if (!unchanged) {
+      // The user edited or switched while creation was in flight: do not leave an unopened screen behind.
+      try {
+        await send(`virtual-screens/${encodeURIComponent(created.id)}`, "DELETE", { revision: created.metadata_revision });
+        inv.inventory.screens = inv.inventory.screens.filter((item) => item.id !== created.id);
+      } catch { /* keep it visible in the list if removal failed */ }
+      return null;
     }
+    settings.leaveScreen();
+    drafts.forget(previous);
+    doc.closeDocument();
+    scr.selected = created.id;
+    doc.openDocument(created);
+    drafts.opened();
+    await ui.go("");
     return useScreenStore().selected === created.id ? created : null;
   }
 

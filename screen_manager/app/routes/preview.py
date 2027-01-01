@@ -143,8 +143,8 @@ class Preview(Controller):
         shown = await self.show_examples(data.get('examples'), tiles, values, grid_of_record(record), features)
         bars = self.bars(layout, features, data.get('bar_examples'))
         sections = core.sections_drawn(features)
-        owner = str(data.get('screen') or '')
         runs = data.get('plugins') if isinstance(data.get('plugins'), dict) else {}
+        owner = str(data.get('screen') or runs.get('screen') or '')
         context = {'screen': owner, 'shape': data['shape'],
                    'plugins': {'screen': str(runs.get('screen') or ''), 'ids': runs.get('ids') or []}}
         begin, initial_tiles, initial_bars, states = page_delivery.prepare(
@@ -259,8 +259,11 @@ class Preview(Controller):
 
         async def reply(asked):
             if asked.get('service') == 'esphome.screen_camera':
-                shape = {name: glass[name] for name in ('width', 'height', 'dpi')} | ({'inks': glass['inks']} if glass['inks'] else {})
-                return await preview_images.answer(self.manager, {'request': asked, 'shape': shape})
+                # The picture question belongs to the preview that compiled this layout: its editor screen and the glass
+                # it asked for (with the density and inks the app-side glass carries beside the layout's shape).
+                owner = str(data.get('screen') or runs.get('screen') or '')
+                shape = {**data['shape'], 'dpi': glass['dpi'], **({'inks': glass['inks']} if glass['inks'] else {})}
+                return await preview_images.answer(self.manager, {'request': asked, 'screen': owner, 'shape': shape})
             said = asked.get('data') or {}
             return await self.plugin_answer({'screen': screen, 'plugin': said.get('plugin'), 'body': json.loads(said.get('body') or '{}'),
                                              'example': bool(data.get('examples'))})

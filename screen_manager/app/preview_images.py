@@ -60,13 +60,17 @@ async def answer(manager, data):
     if not isinstance(data, dict) or not isinstance(data.get('request'), dict) or not isinstance(data.get('shape'), dict):
         raise ValueError('An image request and preview shape are required.')
     shape, command = data['shape'], data['request']
-    revision = (command.get('data') or {}).get('rev') if isinstance(command.get('data'), dict) else None
-    if revision:
+    fields = command.get('data')
+    # A question that names `rev` is held to the layout and screen that compiled it, including an empty or malformed
+    # revision (never the revisionless legacy layout); only a question that carries no `rev` at all is legacy.
+    if isinstance(fields, dict) and 'rev' in fields:
+        revision = fields.get('rev')
+        if not isinstance(revision, str) or not re.fullmatch(r'[0-9a-f]{16}', revision):
+            raise ValueError('A current preview revision is required.')
         manager.preview_owner(revision, data.get('screen'), shape)
     width, height = shape.get('width'), shape.get('height')
     if not valid_canvas(width, height):
         raise ValueError('Invalid preview image dimensions.')
-    fields = command.get('data')
     if command.get('service') != 'esphome.screen_camera' or command.get('event') is not True or command.get('templates'):
         raise ValueError('Only firmware image events are accepted.')
     if (not isinstance(fields, dict) or set(fields) - FIELDS or

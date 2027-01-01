@@ -49,6 +49,7 @@ class Screens:
     def memory(self, inbox):
         """The memory this screen has for its tiles and what each tile costs (firmware 0.34.0+, tile_memory.h): the
         figures of its last hello or ping, `live` while it is connected; None when it never said."""
+        inbox = self.aliases.get(inbox, inbox)
         sender = self.page_senders.get(inbox)
         live = getattr(sender, 'memory', None)
         memory = live or getattr(sender, 'last_memory', None)
