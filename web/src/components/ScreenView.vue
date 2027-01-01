@@ -209,7 +209,7 @@ useEventListener(document, "keydown", onKey);
         :aria-label="t('editor.screen_view.tabs.layout')" :title="t('editor.screen_view.tabs.layout')" @click="ui.tab = 'layout'">
         <Icon name="view-dashboard-outline" /><span class="tab-word">{{ t("editor.screen_view.tabs.layout") }}</span>
       </button>
-      <button v-if="!screen.virtual || doc.gridWay" type="button" id="tab-settings" role="tab" :aria-pressed="ui.tab === 'settings' ? 'true' : 'false'" :aria-selected="ui.tab === 'settings'"
+      <button type="button" id="tab-settings" role="tab" :aria-pressed="ui.tab === 'settings' ? 'true' : 'false'" :aria-selected="ui.tab === 'settings'"
         :aria-label="t('editor.screen_view.tabs.settings')" :title="t('editor.screen_view.tabs.settings')" @click="ui.tab = 'settings'; insp.closeInspector()">
         <Icon name="cog-outline" /><span class="tab-word">{{ t("editor.screen_view.tabs.settings") }}</span>
       </button>
@@ -244,7 +244,7 @@ useEventListener(document, "keydown", onKey);
           <UiMenuItem icon="view-column-outline" @select="ui.tab = 'layout'; ui.pagesSheet = true">{{ t("editor.phone.pages_order") }}</UiMenuItem>
           <UiMenuItem icon="page-layout-header" @select="ui.tab = 'layout'; insp.openBar(0, doc.barPage)">{{ t("editor.page.edit_bar") }}</UiMenuItem>
           <UiMenuSeparator />
-          <UiMenuItem v-if="!screen.virtual || doc.gridWay" icon="cog-outline" @select="phoneSettings">{{ t("editor.screen_view.tabs.settings") }}</UiMenuItem>
+          <UiMenuItem icon="cog-outline" @select="phoneSettings">{{ t("editor.screen_view.tabs.settings") }}</UiMenuItem>
           <UiMenuItem v-if="!screen.virtual && plugins.pluginsEnabled" icon="puzzle-outline" @select="closeMenu(); insp.closeInspector(); ui.tab = 'plugins'">{{ t("editor.screen_view.tabs.plugins") }}</UiMenuItem>
           <UiMenuItem v-if="screen.storage" id="phone-storage" icon="micro-sd" @select="closeMenu(); insp.closeInspector(); ui.tab = 'storage'">{{ t("editor.screen_view.tabs.storage") }}</UiMenuItem>
           <UiMenuItem v-if="!screen.virtual" icon="pencil-outline" @select="phoneRename">{{ t("editor.sidebar.rename.button") }}</UiMenuItem>

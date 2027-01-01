@@ -159,6 +159,20 @@ describe("a finger on the Preview's glass", () => {
     expect(changes()).toEqual([["screens/text.hall/settings", "PUT", { settings: { brightness: 40 } }]]);
   });
 
+  it("uses the virtual-screen settings route and control guard for a virtual screen", async () => {
+    const virtual = { ...hall(), id: "virtual.hall", virtual: true, screensaver: { standby: true } } as any;
+    screen = virtual;
+    useInventoryStore().inventory = { screens: [virtual], entities: [] } as any;
+    await open({ control: true, page: undefined });
+    expect(firmware._preview_settings_controls).toHaveBeenLastCalledWith(1);
+    const said = () => JSON.parse(String(firmware.ccall.mock.calls.filter(([name]) => name === "preview_settings").at(-1)![3]![0]));
+    expect(said()).toMatchObject({ name: "Hall", online: true, dimmable: true, standby: true, values: { brightness: 80 } });
+    settings.push({ key: "brightness", value: 40 });
+    await step();
+    expect(vi.mocked(send).mock.calls.filter(([path]) => String(path).includes("/settings")))
+      .toEqual([["virtual-screens/virtual.hall/settings", "PUT", { settings: { brightness: 40 } }]]);
+  });
+
   it("starts on the page somebody is at, and holds its streams only while it is looked at", async () => {
     await open({ control: true, page: "b" });
     expect(firmware._preview_show).toHaveBeenCalledWith(1);

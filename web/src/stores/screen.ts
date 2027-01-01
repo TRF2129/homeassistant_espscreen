@@ -148,10 +148,10 @@ export const useScreenStore = defineStore("screen", () => {
     if (!before) return;
     const next = { ...before, ...patch };
     screen.screensaver = next;
-    if (screen.virtual) return;
     const edit = ++saverEdits;
     try {
-      const result = await send<{ screensaver: ScreensaverChoice }>(`screens/${encodeURIComponent(screen.id)}/screensaver`, "PUT", { screensaver: saverChoice(next) });
+      const route = screen.virtual ? "virtual-screens" : "screens";
+      const result = await send<{ screensaver: ScreensaverChoice }>(`${route}/${encodeURIComponent(screen.id)}/screensaver`, "PUT", { screensaver: saverChoice(next) });
       if (result?.screensaver && edit === saverEdits) screen.screensaver = { ...next, ...result.screensaver };
     } catch (e: any) {
       if (edit === saverEdits) screen.screensaver = { ...before };

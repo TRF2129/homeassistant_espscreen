@@ -14,6 +14,18 @@ export function fakeVirtualApi(api?: FakeApi) {
   const next = () => `r${++revisions}`;
   const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
   const conflict = () => failure(409, "Changed elsewhere");
+  const settingsValues = () => ({ brightness: 100, standby_brightness: 20, night_brightness: 10, dark_mode: false, standby_enabled: true,
+    standby_seconds: 600, night_enabled: true, night_start: 1320, night_end: 420, auto_home: true, auto_home_seconds: 120,
+    home_on_standby: false, swipe_pages: false, page_buttons: true, loop_pages: true, home_button: true, rotation: 0 });
+  const fakeSettings = () => {
+    const values = settingsValues();
+    const keys = Object.keys(values);
+    return { owner: "layout", keys, values, unavailable: [], rotations: [0, 180], switches: [], calibrate: false };
+  };
+  const fakeSaver = () => ({ show: false, media: "", camera: "", order: ["media", "photos", "camera", "clock"], off: [], weather: "auto",
+    more: [], items: [], face: "digital", numerals: 4, seconds: true, library_seconds: false, minute_hand: null, look: "dark",
+    sky_clock: true, media_face: "", photos_face: "", plugins: {}, play_on: {}, photos: { source: "", every: 60, order: "shuffle", fit: "auto", motion: "still" },
+    ready: true, pictures: true, standby: true, faces: true, skies: true, photos_step: true, card_photos: false });
   const emptyPage = () => {
     const id = instanceId();
     return { id, navigation: { excludeFromPagination: false }, topbar: { leading: [{ id: instanceId(), kind: "home" }],
@@ -43,7 +55,8 @@ export function fakeVirtualApi(api?: FakeApi) {
     if (migrating) { record.revision = next(); record.workspace.revision = next(); }
     const screen = { ...copy(metadata), online: false, virtual: true, firmware: renderer.firmware, firmware_known: renderer.firmware,
       metadata_revision: next(), page_document: record, source_grid: record.sourceGrid,
-      tile_sizes: ["single", "wide", "full"], page_capability: "ready", in_sync: true };
+      tile_sizes: ["single", "wide", "full"], page_capability: "ready", in_sync: true,
+      settings: fakeSettings(), screensaver: fakeSaver() };
     screens.set(screen.id, screen);
     return view(screen);
   };
@@ -88,6 +101,18 @@ export function fakeVirtualApi(api?: FakeApi) {
     if (body.revision !== document.revision || body.workspace.revision !== document.workspace.revision) return conflict();
     document.workspace = { ...copy(body.workspace), revision: next() };
     return copy(document.workspace);
+  });
+  api.on("PUT virtual-screens/:id/settings", ({ params, body }) => {
+    const screen = screens.get(params.id);
+    if (!screen) return failure(404, "Not found");
+    screen.settings = { ...screen.settings, values: { ...screen.settings.values, ...body.settings } };
+    return view(screen).settings;
+  });
+  api.on("PUT virtual-screens/:id/screensaver", ({ params, body }) => {
+    const screen = screens.get(params.id);
+    if (!screen) return failure(404, "Not found");
+    screen.screensaver = { ...screen.screensaver, ...body.screensaver };
+    return { screensaver: copy(screen.screensaver) };
   });
   return { api, screens, view };
 }

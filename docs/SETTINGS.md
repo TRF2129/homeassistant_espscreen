@@ -100,6 +100,12 @@ with `esphome.<screen>_open_settings` (`page` 1 to 4 for the parts below, in the
 nothing on (Standby & night on a board that cannot go dark, a number past the last page) opens the menu
 (`settings_screen::offered`).
 
+Virtual screens use the same settings page and the same gestures. On the dashboard, with **Taps control devices** on
+(including the automatic control in full screen), a swipe down from the top edge or a hold on the top bar opens the
+firmware's settings page. Its values are kept with the shared virtual-screen record, follow the same setting rules and
+board capabilities as physical screens, and need no Home Assistant device or firmware delivery. The editor's Settings
+tab and the dashboard therefore show and change the same values.
+
 The page is a menu of parts, the app's own (Screen settings in ESP Screens): each has the app's glyph on a disc in the
 app's colour for it, its name, and under the name what is set in it ("Standby after 10 min · Night 22:00 to 07:00", the
 app's words). A part opens a page of its own:

@@ -57,10 +57,6 @@ export const useSettingsStore = defineStore("settings", () => {
   }
 
   function setSetting(key: string, value: any, delay: number) {
-    if (scr.currentScreen?.virtual) {
-      ui.toast(t("editor.preview.shared"));
-      return;
-    }
     // One screen's changes at a time: the ones for the screen shown before go out first.
     if (target && target !== scr.selected && Object.keys(queue.value).length) {
       flushSettings();
@@ -81,12 +77,11 @@ export const useSettingsStore = defineStore("settings", () => {
   async function flushSettings(unloading = false) {
     clearTimeout(timer);
     if (flight.value || !Object.keys(queue.value).length || !target) return;
-    if (inv.inventory.screens.find((item) => item.id === target)?.virtual) {
-      queue.value = {}; target = null; settingEdits.value = {}; return;
-    }
     const screen = target, changes = queue.value;
     queue.value = {};
-    const request = api(`screens/${encodeURIComponent(screen)}/settings`, {
+    const targetScreen = inv.inventory.screens.find((item) => item.id === screen);
+    const route = targetScreen?.virtual ? `virtual-screens/${encodeURIComponent(screen)}` : `screens/${encodeURIComponent(screen)}`;
+    const request = api(`${route}/settings`, {
       method: "PUT",
       body: JSON.stringify({ settings: changes }),
       keepalive: unloading,

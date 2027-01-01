@@ -71,7 +71,9 @@ For a bookmark or an iPad Home Screen icon that opens dashboards without Home As
 Virtual browser dashboards fill the available screen while preserving the glass's aspect ratio and safe-area insets, and keep the same floating header and explicit device-control confirmation as physical dashboards. An iPad dashboard also has a **Full screen** key: full screen uses the browser's Fullscreen API where available and otherwise the same full-page mode, enables **Taps control devices** automatically, hides the connection bar, the screen's name and "Virtual preview / Look only" labels, and hides the floating controls until a double tap on the glass brings the menu back; the menu includes the key to exit. These are still browser-rendered design canvases, not native iPad applications or paired hardware.
 
 The dashboard reads the screen's saved `page_document` and its `sourceGrid`, never the editor's draft. Opening it does
-not select the screen or discard unsaved work. A tap, hold and swipe work as on the glass. **Taps control devices** is
+not select the screen or discard unsaved work. A tap, hold and swipe work as on the glass, including the ESP32 settings
+gestures: swipe down from the top edge or hold the top bar to open the settings page. Virtual screens keep those settings
+with their shared record, so the editor and every dashboard show the same values. **Taps control devices** is
 off on every visit, and the dashboard asks before turning it on, except that entering full screen enables it for that
 visit as described above. The choice is not kept in the browser, so a kept
 address cannot inherit permission to control a home. While it is off, tile windows and page navigation still work, but

@@ -3,6 +3,8 @@ from copy import deepcopy
 
 from aiohttp import web
 
+import screen_saver
+import virtual_settings
 from core import BUILTIN, plugin_tile, page_target
 from i18n import t
 from layout_store import Conflict
@@ -122,6 +124,8 @@ class VirtualScreens(Controller):
             web.delete('/api/virtual-screens/{id}', self.delete),
             web.put('/api/virtual-screens/{id}/layout', self.layout),
             web.put('/api/virtual-screens/{id}/workspace', self.workspace),
+            web.put('/api/virtual-screens/{id}/settings', self.change_settings),
+            web.put('/api/virtual-screens/{id}/screensaver', self.change_screensaver),
             web.post('/api/virtual-screens/migrate', self.migrate),
         ]
 
@@ -196,6 +200,7 @@ class VirtualScreens(Controller):
             raise web.HTTPNotFound()
         self.manager.virtual_screens.delete(identifier, data.get('revision'))
         self.manager.virtual_store.forget(identifier)
+        self.manager.savers.forget(virtual_settings.saver_key(identifier))
         self.manager.notify()
         return web.json_response({'removed': True, 'id': identifier})
 
@@ -214,6 +219,34 @@ class VirtualScreens(Controller):
         record = self.manager.virtual_store.save_workspace(identifier, data['revision'], data['workspace'])
         self.manager.notify()
         return web.json_response(record)
+
+    async def change_settings(self, request):
+        """Virtual-screen settings keep the same validation and capabilities as a screen's settings page."""
+        identifier = request.match_info['id']
+        metadata = self.manager.virtual_screens.get(identifier)
+        if not metadata:
+            raise web.HTTPNotFound()
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ValueError(t('addon.errors.invalid_input'))
+        view = virtual_settings.change_settings(self.manager, metadata, self._shape(metadata), data.get('settings'))
+        return web.json_response(view)
+
+    async def change_screensaver(self, request):
+        """A virtual screen's screensaver is kept with its shared record, not with a physical device."""
+        identifier = request.match_info['id']
+        metadata = self.manager.virtual_screens.get(identifier)
+        if not metadata:
+            raise web.HTTPNotFound()
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ValueError(t('addon.errors.invalid_input'))
+        choice = virtual_settings.change_screensaver(self.manager, metadata, screen_saver.validate(data.get('screensaver')))
+        return web.json_response({'screensaver': choice})
+
+    def _shape(self, metadata):
+        from virtual_views import virtual_view
+        return virtual_view(self.manager, metadata)['shape']
 
     async def migrate(self, request):
         """Import one browser-local record without overwriting an existing shared id."""

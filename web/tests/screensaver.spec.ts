@@ -26,7 +26,13 @@ const saver = (patch: Partial<ScreensaverView> = {}): ScreensaverView => ({
 });
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+  vi.stubGlobal("fetch", vi.fn((path: string, init?: RequestInit) => {
+    if (String(path).includes("virtual-screens/") && String(path).endsWith("/screensaver")) {
+      const body = JSON.parse(String(init?.body || "{}"));
+      return Promise.resolve(new Response(JSON.stringify({ screensaver: body.screensaver }), { status: 200 }));
+    }
+    return Promise.reject(new Error("offline"));
+  }));
   useInventoryStore().inventory = {
     screens: [{ id: "living", name: "Living", virtual: true, shape: { width: 480, height: 480 }, screensaver: saver() }],
     entities: [

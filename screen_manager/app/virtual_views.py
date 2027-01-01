@@ -8,6 +8,7 @@ from copy import deepcopy
 from core import FIRMWARE_VERSION, PREVIEW_CEILINGS, SHAPES, board_shape, inks_at_first, sizes_on
 from page_layout import FORMAT, grid_of_record, legacy_projection
 from routes.screen_view import document_view
+import virtual_settings
 from virtual_screens import virtual_grids
 
 
@@ -30,6 +31,8 @@ def virtual_view(manager, metadata):
     pages, tiles, bar_items = PREVIEW_CEILINGS
     orientation = metadata['orientation']
     grids = virtual_grids(metadata)
+    settings = virtual_settings.settings_view(manager, metadata, shape)
+    screensaver = virtual_settings.screensaver_view(manager, metadata, shape)
     return {
         **deepcopy(metadata),
         'online': False,
@@ -53,6 +56,8 @@ def virtual_view(manager, metadata):
         'page_capability': 'ready',
         'tile_sizes': sorted(sizes_on(grid)) if grid else ['single', 'wide', 'full'],
         'grids': grids,
+        'settings': settings,
+        'screensaver': screensaver,
         'hang': orientation if shape.get('width') != shape.get('height') else None,
         'metadata_revision': metadata['revision'],
     }

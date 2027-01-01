@@ -43,6 +43,7 @@ const screensaver = useScreensaverStore();
 const view = computed(() => settings.settingsView());
 const screen = computed(() => scr.currentScreen);
 const real = computed(() => Boolean(screen.value && !screen.value.virtual));
+const editable = computed(() => Boolean(screen.value));
 // The settings the screen's board lists (boards.yaml `settings`, in its shape's catalog): its Extras card.
 const boardExtras = computed(() => Boolean(screen.value?.shape?.catalog?.settings?.length));
 // A board someone added themselves (docs/OWN_BOARDS.md).
@@ -50,7 +51,7 @@ const ownBoard = computed(() => screen.value?.shape?.catalog?.own);
 // The plugins this screen runs that have settings: those are in each plugin's details on the Plugins tab (docs/PLUGINS.md).
 const pluginsWithSettings = computed(() => {
   const s = screen.value;
-  if (!s || s.virtual) return [];
+  if (!s) return [];
   return [...plugins.index.filter((plugin) => plugins.installedOn(s, plugin.id)), ...plugins.testsOn(s)]
     .filter((plugin, i, all) => all.findIndex((other) => other.id === plugin.id) === i)
     .filter((plugin) => plugin.settings?.length || (plugin.inputs || []).length || (plugin.parts || []).length);
@@ -80,10 +81,10 @@ const on = (key: string) => has(key) && Boolean(values.value[key]);
 const known = (key: string) => has(key) && values.value[key] !== null && values.value[key] !== undefined;
 const valueText = (key: string) => settings.settingText(row(key), values.value);
 // A part's blocks of rows, with only the rows this screen reports.
-const blocks = (part: ScreenSettingsPart) => real.value && view.value
+const blocks = (part: ScreenSettingsPart) => editable.value && view.value
   ? (SCREEN_PART_ROWS[part] || []).filter((block) => block.keys.some(has)) : [];
 const grid = computed(() => doc.documentGrid);
-const gridShown = computed(() => Boolean(grid.value && (doc.gridWay || real.value)));
+const gridShown = computed(() => Boolean(grid.value && (doc.gridWay || editable.value)));
 
 const displayLine = computed(() => [
   ...(grid.value ? [t("editor.screen_settings.parts.display.grid", { columns: grid.value.columns, rows: grid.value.rows })] : []),
@@ -98,7 +99,7 @@ const standbyLine = computed(() => [
   ...(on("night_enabled") ? [t("editor.screen_settings.parts.standby.night", { start: valueText("night_start"), end: valueText("night_end") })] : []),
 ].join(" · "));
 // The screensaver's row: the steps that are on and have something to show, in the order the screen tries them.
-const saverHere = computed(() => real.value && Boolean(screensaver.saver?.standby));
+const saverHere = computed(() => editable.value && Boolean(screensaver.saver?.standby));
 const saverSteps = computed(() => (screensaver.saverReady && screensaver.saver?.show
   ? screensaver.stepsShown(null).filter((step) => screensaver.isOn(step) && !screensaver.summary(step).missing) : []));
 const saverLine = computed(() => (!screensaver.saver ? ""
@@ -145,7 +146,7 @@ const flipDark = () => settings.setSetting("dark_mode", !values.value.dark_mode,
 
 <template>
   <div class="settings" id="general-settings" :class="{ offline }">
-    <span v-if="real" class="status" id="settings-status" role="status">{{ status }}</span>
+    <span class="status" id="settings-status" role="status">{{ status }}</span>
 
     <!-- The list of parts: a row each, with what is set now; a row opens its part. -->
     <div v-if="!part" class="set-column">

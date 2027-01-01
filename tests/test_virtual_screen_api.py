@@ -86,11 +86,13 @@ class VirtualScreenApiTests(test_portal.ManagerTests):
         stale = await self.client.patch('/api/virtual-screens/virtual.ipad', headers=self.headers,
                                         json={'name': 'Stale', 'revision': created['metadata_revision']})
         self.assertEqual(stale.status, 409)
+        self.manager.savers.set('virtual:virtual.ipad', {'show': True})
         response = await self.client.delete('/api/virtual-screens/virtual.ipad', headers=self.headers,
                                             json={'revision': renamed['metadata_revision']})
         self.assertEqual(response.status, 200, await response.text())
         self.assertIsNone(self.manager.virtual_screens.get('virtual.ipad'))
         self.assertIsNone(self.manager.virtual_store.get('virtual.ipad'))
+        self.assertEqual(self.manager.savers.get('virtual:virtual.ipad')['show'], False)
         self.manager.ha.send.assert_not_called()
 
     async def test_migration_preserves_id_and_refuses_duplicate(self):
@@ -136,7 +138,8 @@ class VirtualScreenApiTests(test_portal.ManagerTests):
         self.assertEqual(created['shape']['catalog']['name'], 'Guition')
         self.assertEqual(created['grids']['landscape']['max'], [3, 5])
         self.assertNotIn('delivery', created)
-        self.assertNotIn('settings', created)
+        self.assertIn('settings', created)
+        self.assertEqual(created['settings']['owner'], 'layout')
         document = created['page_document']
         response = await self.client.put('/api/virtual-screens/virtual.board/layout', headers=self.headers, json={
             'format': 'pages-v2', 'revision': document['revision'], 'layout': document['layout'],
@@ -183,6 +186,51 @@ class VirtualScreenApiTests(test_portal.ManagerTests):
         self.assertEqual(response.status, 201, await response.text())
         self.assertEqual((await response.json())['page_document']['sourceGrid'], {'columns': 3, 'rows': 2})
 
+
+    async def test_virtual_settings_and_screensaver_are_kept_without_physical_delivery(self):
+        created = await self.create()
+        self.assertEqual(created['settings']['owner'], 'layout')
+        self.assertIn('brightness', created['settings']['keys'])
+        self.assertIn('swipe_pages', created['settings']['keys'])
+        self.assertTrue(created['settings']['values']['swipe_pages'], 'new virtual screens allow page swipes, as new physical screens do')
+        self.assertNotIn('rotation', created['settings']['keys'])
+        self.assertEqual(created['settings']['rotations'], [])
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/settings', headers=self.headers,
+                                         json={'settings': {'brightness': 55, 'dark_mode': True, 'swipe_pages': False}})
+        self.assertEqual(response.status, 200, await response.text())
+        view = await response.json()
+        self.assertEqual({key: view['values'][key] for key in ('brightness', 'dark_mode', 'swipe_pages')},
+                         {'brightness': 55, 'dark_mode': True, 'swipe_pages': False})
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/screensaver', headers=self.headers,
+                                         json={'screensaver': {'show': True, 'camera': 'camera.door', 'order': ['media', 'photos', 'camera', 'clock'],
+                                                               'off': ['media']}})
+        self.assertEqual(response.status, 200, await response.text())
+        saver = await response.json()
+        self.assertEqual(saver['screensaver']['camera'], 'camera.door')
+        response = await self.client.get('/api/inventory')
+        listed = next(screen for screen in (await response.json())['screens'] if screen['id'] == created['id'])
+        self.assertEqual(listed['settings']['values']['brightness'], 55)
+        self.assertEqual(listed['screensaver']['camera'], 'camera.door')
+        self.assertNotIn('delivery', listed)
+        self.manager.ha.send.assert_not_called()
+        restarted = self.setup_manager(self.path)
+        self.assertEqual(restarted.virtual_store.get('virtual.ipad')['settings']['brightness'], 55)
+        self.assertEqual(restarted.savers.get('virtual:virtual.ipad')['camera'], 'camera.door')
+        self.manager.ha.send.assert_not_called()
+
+    async def test_virtual_settings_refuse_values_or_keys_a_screen_does_not_have(self):
+        await self.create()
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/settings', headers=self.headers,
+                                         json={'settings': {'brightness': 5, 'standby_brightness': 20}})
+        self.assertEqual(response.status, 400)
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/settings', headers=self.headers,
+                                         json={'settings': {'unknown': 1}})
+        self.assertEqual(response.status, 400)
+        response = await self.client.put('/api/virtual-screens/virtual.ipad/screensaver', headers=self.headers,
+                                         json={'screensaver': {'show': 'not-a-switch'}})
+        self.assertEqual(response.status, 400)
+        self.manager.ha.send.assert_not_called()
+
     async def test_inventory_does_not_enrich_virtual_screen_as_physical(self):
         created = await self.create()
         original_fill = __import__('routes.screen_view', fromlist=['ScreenView']).ScreenView.fill
@@ -195,7 +243,8 @@ class VirtualScreenApiTests(test_portal.ManagerTests):
         listed = next(screen for screen in (await response.json())['screens'] if screen['id'] == created['id'])
         self.assertEqual(listed['shape'], created['shape'])
         self.assertNotIn('delivery', listed)
-        self.assertNotIn('settings', listed)
+        self.assertIn('settings', listed)
+        self.assertEqual(listed['settings'], created['settings'])
         self.manager.ha.send.assert_not_called()
 
     async def test_physical_routes_do_not_accept_virtual_ids(self):

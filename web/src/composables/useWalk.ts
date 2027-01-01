@@ -90,18 +90,19 @@ export function useWalk(host: Host) {
   // ---- The screen's settings page: its own values, changed only with `control` ----
   let extras: Extra[] = [], stream: EventSource | null = null, sending = false;
   const words = (label: Texts) => { const language = inv.inventory.language?.effective || "en"; return label[language] || label[language.split("-")[0]!] || label.en || ""; };
-  const real = () => { const screen = host.screen(); return host.walk()?.control && screen && !screen.virtual ? screen : null; };
+  const permitted = () => { const screen = host.screen(); return host.walk()?.control && screen ? screen : null; };
+  const physical = () => { const screen = permitted(); return screen && !screen.virtual ? screen : null; };
   function settings() {
     const module = host.module(), screen = host.screen();
     if (!module?._preview_settings || gone || !host.walk()) return;
-    module.ccall("preview_settings", null, ["string"], [JSON.stringify({ name: screen.name || host.title(), firmware: screen.firmware || "", online: screen.online ?? false,
+    module.ccall("preview_settings", null, ["string"], [JSON.stringify({ name: screen.name || host.title(), firmware: screen.firmware || "", online: screen.virtual ? true : (screen.online ?? false),
       values: settingsOf(screen.settings?.values), dimmable: screen.settings?.keys?.includes("brightness"), standby: screen.screensaver?.standby })]);
-    module._preview_settings_controls?.(real() ? 1 : 0);
+    module._preview_settings_controls?.(permitted() ? 1 : 0);
   }
   const own = () => { if (!gone) host.module()?.ccall("preview_extras", null, ["string"], [JSON.stringify(extras.map((row) => ({ ...row, label: words(row.label) })))]); };
   function listen() {
     stream?.close(); stream = null;
-    const screen = real();
+    const screen = physical();
     if (!host.module() || gone || !screen || !host.awake() || typeof EventSource === "undefined") return;
     const opened = (stream = new EventSource(`api/screens/${encodeURIComponent(screen.id)}/extras/events?language=${encodeURIComponent(editorLanguage())}`));
     opened.onmessage = (event) => { if (stream === opened) { extras = JSON.parse(event.data); own(); } };
@@ -112,11 +113,15 @@ export function useWalk(host: Host) {
     sending = true;
     try {
       for (let next = host.module()!.ccall("preview_next_setting", "string", [], []) as string; next && !gone; next = host.module()?.ccall("preview_next_setting", "string", [], []) ?? "") {
-        const screen = real();
+        const screen = permitted();
         if (!screen) { host.held(); settings(); continue; }
-        const asked = JSON.parse(next) as { entity?: string; key: string; value: unknown }, route = `screens/${encodeURIComponent(screen.id)}`;
+        const asked = JSON.parse(next) as { entity?: string; key: string; value: unknown };
+        const route = screen.virtual ? `virtual-screens/${encodeURIComponent(screen.id)}` : `screens/${encodeURIComponent(screen.id)}`;
         try {
-          if (asked.entity) await send(`${route}/extras`, "POST", asked);
+          if (asked.entity) {
+            if (screen.virtual) { host.held(); settings(); continue; }
+            await send(`${route}/extras`, "POST", asked);
+          }
           else {
             const view = await send<NonNullable<Screen["settings"]>>(`${route}/settings`, "PUT", { settings: { [asked.key]: asked.value } });
             const now = inv.inventory.screens.find((item) => item.id === screen.id);

@@ -77,12 +77,13 @@ describe("the screensaver", () => {
     expect([hall.screensaver!.camera, hall.screensaver!.media]).toEqual(["camera.door", ""]);
   });
 
-  it("keeps a preview screen's change in the page, without asking the add-on", async () => {
+  it("keeps a preview screen's change through the shared virtual route, without physical delivery", async () => {
     const preview = open(screen("virtual.desk", { virtual: true })).currentScreen!;
-    const api = fakeApi();
+    const api = fakeApi({ "PUT virtual-screens/:id/screensaver": ({ body }) => ({ screensaver: body.screensaver }) });
     await useScreenStore().setScreensaver(preview, { off: ["clock"] });
     expect(preview.screensaver!.off).toEqual(["clock"]);
-    expect(api.calls).toEqual([]);
+    expect(api.calls.map((call) => `${call.method} ${call.path}`)).toEqual(["PUT virtual-screens/virtual.desk/screensaver"]);
+    expect(api.calls[0].body.screensaver.off).toEqual(["clock"]);
   });
 });
 
