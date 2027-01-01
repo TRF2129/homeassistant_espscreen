@@ -66,9 +66,11 @@ const status = computed(() => offline.value
   ? t("editor.screen_settings.status.offline")
   : settings.settingPending
     ? t("editor.common.saving")
-    : view.value?.owner === "screen"
-      ? t("editor.screen_settings.status.screen")
-      : t("editor.screen_settings.status.app"));
+    : screen.value?.virtual
+      ? t("editor.screen_settings.status.virtual")
+      : view.value?.owner === "screen"
+        ? t("editor.screen_settings.status.screen")
+        : t("editor.screen_settings.status.app"));
 // Calibrate touch (app 0.2.117): the screen has to be there to show the crosses, whoever owns its settings.
 const calibrateReady = computed(() => Boolean(screen.value?.online));
 const startCalibration = () => screen.value && scr.calibrateTouch(screen.value);

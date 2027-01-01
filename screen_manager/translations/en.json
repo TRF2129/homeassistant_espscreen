@@ -3461,7 +3461,8 @@
       "status": {
         "offline": "This screen is offline. Its settings can change once it's back.",
         "screen": "Changes apply on the screen at once, and show up here when they change there.",
-        "app": "Changes apply at once. Firmware 0.2.49 lets the screen keep them itself."
+        "app": "Changes apply at once. Firmware 0.2.49 lets the screen keep them itself.",
+        "virtual": "Changes apply at once to this virtual screen and are kept with its shared layout."
       },
       "unavailable": "This entity is off in Home Assistant, or the screen is restarting.",
       "lower": "{name} lower",
