@@ -39,8 +39,9 @@ several persistence defects outside the new presets.
   local edit, malformed record, or different server record remains local. Equivalent duplicates are recognized;
   permanent conflicts are not retried, while transient failures may be retried.
 - Refresh and live arrivals are sequenced so an older response cannot overwrite newer inventory or mark a newer
-  successful connection offline. Creation keeps the
-  current draft if the add-on refuses it. Virtual removal is serialized and rename refreshes authoritative state.
+  successful connection offline. The first inventory answer loads before legacy migration starts; conversion and upload
+  have finite waits, so a stuck or failed old record cannot hold the loading page or mark the add-on offline.
+  Creation keeps the current draft if the add-on refuses it. Virtual removal is serialized and rename refreshes authoritative state.
 - Physical-only icon, inspection, Layoutbot, report and settings requests are guarded for virtual screens, including
   direct routes.
 
@@ -67,7 +68,8 @@ several persistence defects outside the new presets.
 
 ## Verification completed
 
-- Frontend: 196 files, 1,862 tests passed with `npm test -- --maxWorkers=2 --minWorkers=1`.
+- Frontend: 196 files, 1,864 tests passed before the final migration-timeout edit. After that edit, the focused inventory
+  and shared-store run passed 70 tests, and both vue-tsc checks passed. The final production build also passed.
 - Frontend lint and both vue-tsc checks pass. Two existing `vue/one-component-per-file` warnings remain in
   `tests/components.spec.ts`.
 - Focused backend run: 162 tests and 43 subtests passed across virtual registry/API, preview questions, editor live,
@@ -77,8 +79,8 @@ several persistence defects outside the new presets.
 - Native large-canvas tests cover 12 preset orientations and over-cap refusal. The final native rebuild, full native
   test script, large-canvas test, production web build, and renderer manifest freshness check all passed.
 
-No physical iPad or Safari test and no Home Assistant deployment of these changes has been performed. Node heap
-measurements are not peak browser memory measurements and do not prove safety on an old iPad.
+The shared-screen commit was deployed to the test add-on, but its authenticated browser flow remains unverified.
+No physical iPad or Safari test has been performed. Node heap measurements are not peak browser memory measurements and do not prove safety on an old iPad.
 
 ## Still open
 

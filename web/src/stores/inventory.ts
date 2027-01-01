@@ -9,6 +9,7 @@ import { computed, effectScope, onScopeDispose, ref } from "vue";
 import { ApiError, getJson, send, setCsrf } from "../api";
 import { editorLanguage, t } from "../i18n";
 import { previewGrids, usablePreview, validPreviewShape, type PreviewProfile } from "../model/preview";
+import { answered } from "../model/within";
 import { sizesOn } from "../model/sizes";
 import { slug } from "../model/slug";
 import { readStored, writeStored } from "../storage";
@@ -32,6 +33,9 @@ export const POLL_MS = { live: 60000, busy: 3000, down: 10000 };
 // that spoke and has been silent this long is dead though the browser still counts it open, as one a phone kept through
 // hours in the background, and a new one is opened in its place.
 export const SILENT_MS = 20000;
+// An old record is optional startup work. Its legacy conversion and upload get a finite wait each, so one stuck
+// request cannot occupy the migration path forever or hold a browser connection open behind the editor.
+export const MIGRATION_WAIT = 30000;
 
 export type Live = { busy?: () => boolean };
 
@@ -127,9 +131,11 @@ export const useInventoryStore = defineStore("inventory", () => {
         try {
           if (submitted?.format !== 'pages-v2') {
             const sourceGrid = { columns: screen.shape!.columns, rows: screen.shape!.rows };
-            submitted = await send<PageDocument>('firmware-preview/import', 'POST', { document: screen.layout, sourceGrid });
+            submitted = await answered(MIGRATION_WAIT, (signal) =>
+              send<PageDocument>('firmware-preview/import', 'POST', { document: screen.layout, sourceGrid }, { signal }));
           }
-          const created = await send<Screen>('virtual-screens/migrate', 'POST', { metadata: metadataOf(screen), document: submitted });
+          const created = await answered(MIGRATION_WAIT, (signal) =>
+            send<Screen>('virtual-screens/migrate', 'POST', { metadata: metadataOf(screen), document: submitted }, { signal }));
           migrated.push(created);
           uploaded.set(screen.id, snapshot);
         } catch (error: any) {
@@ -137,7 +143,7 @@ export const useInventoryStore = defineStore("inventory", () => {
           // local copy is complete; a different server record remains a conflict and is never overwritten or retried.
           if (error instanceof ApiError && error.status === 409) {
             try {
-              const existing = await getJson<Screen>(`virtual-screens/${encodeURIComponent(screen.id)}`);
+              const existing = await getJson<Screen>(`virtual-screens/${encodeURIComponent(screen.id)}`, MIGRATION_WAIT);
               const current = existing.page_document;
               // The server projects the saved source grid into shape.columns/rows. Compare both records on that same
               // grid so an adapted local preview is not mistaken for a different server screen.
@@ -189,7 +195,18 @@ export const useInventoryStore = defineStore("inventory", () => {
     return migrationFlight;
   }
 
-
+  // Migration is not allowed to hold up the editor: a malformed or unreachable old record must not leave the whole
+  // inventory on its loading page. The first full answer is applied first; migration then refreshes the authoritative
+  // list itself. A later poll shares the same flight rather than starting another upload.
+  function migrateInBackground() {
+    if (migrationFlight) return;
+    void migrateVirtualScreens().then(async (migrated) => {
+      if (migrated.length) await refresh(false);
+    }).catch((error: any) => {
+      // Keep an unexpected migration failure local to migration. A later full refresh may retry it.
+      ui.toast(error?.message || t("editor.api.failed"));
+    });
+  }
 
   // ---- A new inventory, and who follows it ----
   // Whoever follows it (the session) is told once each inventory has arrived, in full, light or from the stream.
@@ -206,21 +223,15 @@ export const useInventoryStore = defineStore("inventory", () => {
       const data = await getJson(full ? "inventory" : "inventory?light=1");
       if (asked !== arrival) return;
       if (data.csrf) setCsrf(data.csrf);
-      // Writes need the token this answer brought. Add screens migrated from this browser to the inventory read just
-      // before their upload; the next poll or stream message carries the server's authoritative list.
-      const migrated = await migrateVirtualScreens();
-      // Migration changed the server after this snapshot was read. Read its authoritative inventory once, whether or
-      // not a live message arrived meanwhile. The sequence check discards this older request if a newer one finished.
-      const authoritative = migrated.length ? await getJson(full ? "inventory" : "inventory?light=1") : data;
-      if (asked !== arrival) return;
-      if (authoritative.csrf) setCsrf(authoritative.csrf);
       // A light poll carries only screens and update status; keep the catalogues we have.
-      inventory.value = full ? authoritative : { ...inventory.value, ...authoritative };
-      inventory.value.build_server = newerServer(authoritative.build_server);
-      inventory.value.screens = [...authoritative.screens || []];
-      if (data.csrf) setCsrf(data.csrf);
+      inventory.value = full ? data : { ...inventory.value, ...data };
+      inventory.value.build_server = newerServer(data.build_server);
+      inventory.value.screens = [...data.screens || []];
       reachable.value = true;
-      if (full) loaded.value = true;
+      if (full) {
+        loaded.value = true;
+        migrateInBackground();
+      }
       arrived();
     } catch {
       if (asked === arrival) reachable.value = false;

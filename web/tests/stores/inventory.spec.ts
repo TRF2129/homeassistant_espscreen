@@ -7,6 +7,8 @@ import type { Inventory, Screen } from "../../src/types";
 import { failure, fakeApi } from "../helpers/fake-api";
 import { fakeVirtualApi } from "../helpers/virtual-api";
 import { customPreview } from "../../src/model/preview";
+import { MIGRATION_WAIT } from "../../src/stores/inventory";
+import { documentFixture } from "../helpers/fixtures";
 
 const screen = (id: string) => ({ id, name: id, online: true, layout: { title: id, tiles: [] } }) as unknown as Screen;
 const full = (patch: Partial<Inventory> = {}) => ({ csrf: "t", connected: true, screens: [screen("hall")], entities: [{ id: "light.a", name: "Lamp", state: "on" }],
@@ -61,6 +63,59 @@ describe("the inventory", () => {
     inventory.applyLive({ screens: [screen("desk"), shared.view(shared.screens.get(preview.id))] });
     expect(inventory.inventory.screens.map((s) => s.id)).toEqual(["desk", preview.id]);
     await expect(inventory.createVirtualScreen("  ", customPreview)).rejects.toThrow();
+  });
+
+  it("loads the inventory while an old virtual screen is still migrating", async () => {
+    const api = fakeApi({ "GET inventory": full() });
+    fakeVirtualApi(api);
+    const legacy = { id: "virtual.slow", name: "Slow preview", virtual: true, shape: customPreview.shape,
+      layout: { title: "Slow preview", tiles: [] }, page_document: documentFixture({ title: "Slow preview", tiles: [] }) };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([legacy]));
+    const held = api.defer("POST virtual-screens/migrate");
+    const inventory = useInventoryStore();
+    await inventory.refresh();
+    expect(inventory.loaded).toBe(true);
+    expect(inventory.reachable).toBe(true);
+    expect(inventory.inventory.screens.map((item) => item.id)).toEqual(["hall"]);
+    expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1);
+    expect(api.asked("POST virtual-screens/migrate")[0].init.signal).toBeInstanceOf(AbortSignal);
+    held.resolve();
+  });
+
+  it("gives up on a stuck old-screen upload without unloading the inventory", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = fakeApi({ "GET inventory": full() });
+      fakeVirtualApi(api);
+      const legacy = { id: "virtual.stuck", name: "Stuck preview", virtual: true, shape: customPreview.shape,
+        layout: { title: "Stuck preview", tiles: [] }, page_document: documentFixture({ title: "Stuck preview", tiles: [] }) };
+      localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([legacy]));
+      api.defer("POST virtual-screens/migrate");
+      const inventory = useInventoryStore();
+      await inventory.refresh();
+      expect(inventory.loaded).toBe(true);
+      await vi.advanceTimersByTimeAsync(MIGRATION_WAIT);
+      expect(inventory.loaded).toBe(true);
+      expect(inventory.reachable).toBe(true);
+      expect(inventory.inventory.screens.map((item) => item.id)).toEqual(["hall"]);
+      expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([legacy]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("keeps a healthy inventory loaded when an old virtual screen cannot migrate", async () => {
+    const api = fakeApi({ "GET inventory": full() });
+    fakeVirtualApi(api);
+    const legacy = { id: "virtual.bad", name: "Bad preview", virtual: true, shape: customPreview.shape,
+      layout: { title: "Bad preview", tiles: [] }, page_document: documentFixture({ title: "Bad preview", tiles: [] }) };
+    localStorage.setItem("esp-screens.virtual-screens", JSON.stringify([legacy]));
+    api.on("POST virtual-screens/migrate", failure(500, "Migration failed"));
+    const inventory = useInventoryStore();
+    await inventory.refresh();
+    await vi.waitFor(() => expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1));
+    expect(inventory.loaded).toBe(true);
+    expect(inventory.reachable).toBe(true);
+    expect(inventory.inventory.screens.map((item) => item.id)).toEqual(["hall"]);
+    expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([legacy]);
   });
 
   it("finds an entity by its id, the first of that id, and follows the list as it changes", () => {

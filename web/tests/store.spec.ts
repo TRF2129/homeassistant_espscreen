@@ -268,6 +268,7 @@ describe("shared virtual screens", () => {
     api.on("GET virtual-screens/:id", failure(404, "Not found"));
     api.on("GET inventory", () => ({ connected: true, screens: [], entities: [] }));
     await useInventoryStore().refresh();
+    await vi.waitFor(() => expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1));
     await useInventoryStore().refresh(false);
     expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem("esp-screens.virtual-screens")!)).toEqual([local]);
@@ -281,14 +282,15 @@ describe("shared virtual screens", () => {
     api.on("POST virtual-screens/migrate", failure(503, "Temporarily unavailable"));
     api.on("GET inventory", () => ({ connected: true, screens: [], entities: [] }));
     await useInventoryStore().refresh();
+    await vi.waitFor(() => expect(api.asked("POST virtual-screens/migrate")).toHaveLength(1));
     api.on("POST virtual-screens/migrate", ({ body }) => {
       const created = { ...body.metadata, id: body.metadata.id, virtual: true, online: false,
         page_document: { ...body.document, revision: "server-revision" }, layout: body.document.layout };
       screens.set(created.id, created);
       return created;
     });
-    await useInventoryStore().refresh(false);
-    expect(api.asked("POST virtual-screens/migrate")).toHaveLength(2);
+    await useInventoryStore().refresh();
+    await vi.waitFor(() => expect(api.asked("POST virtual-screens/migrate")).toHaveLength(2));
     expect(screens.has("virtual.retry")).toBe(true);
   });
 
@@ -303,8 +305,8 @@ describe("shared virtual screens", () => {
       return { connected: true, screens: reads === 1 ? [] : [...screens.values()].map(view), entities: [] };
     });
     await useInventoryStore().refresh();
+    await vi.waitFor(() => expect(useInventoryStore().inventory.screens.map((item) => item.id)).toEqual(["virtual.authoritative"]));
     expect(reads).toBe(2);
-    expect(useInventoryStore().inventory.screens.map((item) => item.id)).toEqual(["virtual.authoritative"]);
   });
 
   it("gives simultaneous creations different ids", async () => {

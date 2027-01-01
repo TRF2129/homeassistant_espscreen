@@ -419,7 +419,8 @@ seconds): the inventory, without which the editor stands at "Loading your config
 answer before it set the next one; what an entity can do, which a tile of the library waits for before it asks for its
 picture (six seconds there, `entities.ts` `LEARN_WAIT`, after which it is drawn as the plain tile and asked again); and
 the library's states. Until the inventory has been read once every poll asks for all of it, since a light answer has
-no entities.
+no entities. Migration of an older browser-local virtual screen starts only after that answer and never holds the
+loading page; its conversion and upload each end after thirty seconds (`stores/inventory.ts` `MIGRATION_WAIT`).
 
 **No card waits for good.** Each wait before a picture has a time of its own, and a new way to wait would still show
 as a card that turns its spinner for as long as the page stands. So a card without a picture after eight seconds
