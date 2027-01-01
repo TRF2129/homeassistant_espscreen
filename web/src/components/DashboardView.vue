@@ -10,6 +10,7 @@ import { askConfirm } from "../composables/useConfirm";
 import { glassOf } from "../composables/useScreenGlass";
 import { t } from "../i18n";
 import { glassColours } from "../model/glass-colours";
+import { dashboardLink } from "../model/dashboard-links";
 import { useInventoryStore } from "../stores/inventory";
 import { useSessionStore } from "../stores/session";
 import { useUiStore } from "../stores/ui";
@@ -37,16 +38,24 @@ async function toggleControl() {
   if (addressed === ui.dashboardScreen) control.value = yes;
   stir();
 }
-const walk = computed(() => ({ control: control.value }));
+const native = computed(() => screen.value?.virtual === true);
+const walk = computed(() => ({ control: control.value && !native.value }));
 const ready = ref(false), failed = ref(""), round = ref(0);
 // Another screen in the same component starts with a clean slate, not the last screen's error or first frame.
 watch(() => ui.dashboardScreen, () => { control.value = false; ready.value = false; failed.value = ""; note.value = ""; round.value += 1; });
 // Its own pixels where the page has room for them, whole where it has not: the glass fills the page, letterboxed.
-const width = computed(() => (glass.value ? `min(100vw, calc(100dvh * ${glass.value.width / glass.value.height}))` : ""));
+const width = computed(() => {
+  if (!glass.value) return "";
+  if (native.value) {
+    const ratio = glass.value.width / glass.value.height;
+    return `min(calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * ${ratio}))`;
+  }
+  return `min(100vw, calc(100dvh * ${glass.value.width / glass.value.height}))`;
+});
 const colours = computed(() => (glass.value ? glassColours(glass.value.dark, glass.value.inks) : {}));
 // In a frame (Home Assistant's ingress): a tab of its own gives the dashboard the whole glass, and the Home Screen keeps it.
 const framed = (() => { try { return window.top !== window; } catch { return true; } })();
-const openOwn = () => { window.open(location.href, "_blank"); };
+const openOwn = () => { if (screen.value) window.open(dashboardLink(screen.value), "_blank", "noopener"); };
 const leave = () => { void ui.go(""); };
 const openEditor = () => { if (screen.value) void session.select(screen.value.id); };
 function retry() { failed.value = ""; ready.value = false; round.value += 1; }
@@ -88,8 +97,8 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
 </script>
 
 <template>
-  <div class="dashboard" :style="colours" @pointerdown="stir">
-    <ConnectionBar class="dashboard-conn" />
+  <div class="dashboard" :class="{ native: native }" :style="colours" @pointerdown="stir">
+    <ConnectionBar v-if="!native" class="dashboard-conn" />
     <!-- The glass itself, as the screen's own firmware draws it, under a finger as on the panel. -->
     <template v-if="inv.loaded && screen && document && glass && who.able && !failed">
       <div class="dashboard-glass" :style="{ width, aspectRatio: `${glass.width} / ${glass.height}` }">
@@ -99,7 +108,7 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
           @failed="(message, final) => { if (final) failed = message; else say(message); }" />
         <span v-if="!ready" class="dashboard-wait" role="status"><span class="spin" aria-hidden="true"></span>{{ t("editor.preview.drawing") }}</span>
       </div>
-      <header class="dashboard-head" :class="{ idle: !lively }" @pointerenter="stir">
+      <header v-if="!native" class="dashboard-head" :class="{ idle: !lively }" @pointerenter="stir">
         <span class="dashboard-name">{{ screen.name }}<small v-if="screen.virtual">{{ t("editor.preview.virtual") }}</small><small v-if="!control" class="look-only">{{ t("editor.dashboard.look_only") }}</small></span>
         <span class="dashboard-keys">
           <button type="button" class="dashboard-key" :class="{ on: control }" id="dashboard-control" :aria-pressed="control"
@@ -108,11 +117,16 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
           <button type="button" class="dashboard-key" id="dashboard-exit" :title="t('editor.dashboard.exit')" :aria-label="t('editor.dashboard.exit')" @click="leave"><Icon name="close" /></button>
         </span>
       </header>
-      <p v-if="note" class="dashboard-note" role="status">{{ note }}</p>
+      <p v-if="note && !native" class="dashboard-note" role="status">{{ note }}</p>
     </template>
     <!-- What cannot run: said once, with the way out. -->
     <div v-else class="dashboard-panel" role="status">
-      <template v-if="!inv.loaded"><span class="spin" aria-hidden="true"></span><p>{{ t("editor.dashboard.loading") }}</p></template>
+      <template v-if="!inv.loaded">
+        <span v-if="inv.reachable" class="spin" aria-hidden="true"></span>
+        <Icon v-else name="wifi-off" />
+        <p>{{ t(inv.reachable ? "editor.dashboard.loading" : "editor.dashboard.load_failed") }}</p>
+        <button type="button" class="btn primary" id="dashboard-load-retry" @click="void inv.refresh()">{{ t("editor.dashboard.retry") }}</button>
+      </template>
       <template v-else-if="!screen">
         <Icon name="alert-circle-outline" /><p>{{ t("editor.dashboard.unknown") }}</p>
         <button type="button" class="btn" @click="leave">{{ t("editor.dashboard.back") }}</button>
@@ -174,5 +188,8 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
 .dashboard-panel .ui-icon { font-size: 28px; color: var(--muted); }
 .dashboard-panel p { margin: 0; }
 .dashboard-panel-keys { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.dashboard.native { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.dashboard.native .dashboard-glass { max-width: 100%; max-height: 100%; }
+.dashboard.native .dashboard-glass :deep(canvas) { max-width: 100%; max-height: 100%; }
 @media (prefers-reduced-motion: reduce) { .dashboard-head { transition: none; } }
 </style>

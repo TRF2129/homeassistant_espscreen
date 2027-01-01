@@ -55,14 +55,18 @@ While the Preview is open, the firmware that draws the pages behind it rests.
 
 **Dashboard**, beside Preview in the toolbar and in the screen's menu, opens the saved layout as a live page of its own
 (`DashboardView.vue`). It is for a tablet that stays on a wall, an iPad above all: `#/dashboard/<inbox id>` can be kept,
-opened in its own tab, or added to the Home Screen. The glass keeps its own proportions and fills the page, the small
-keys stand back after six seconds without a touch, and a browser with the Screen Wake Lock API stays awake while the
-page is in sight. There is no second drawing of a card: the same `FirmwarePreview` and `useWalk` as Preview draw and
+opened in its own tab, or added to the Home Screen. The glass keeps its own proportions and fills the page. On a physical
+screen the small keys stand back after six seconds without a touch. A browser with the Screen Wake Lock API stays awake
+while the page is in sight. There is no second drawing of a card: the same `FirmwarePreview` and `useWalk` as Preview draw and
 answer the finger.
 
 New screen's **iPad / tablet dashboard** button opens **Virtual preview** with iPad display classes separated from ESP32 board profiles and the first-generation iPad mini at 1024 × 768 selected. Landscape and portrait presets are available. These are shared design canvases with a resolution and starting grid, not physical board support or a way to pair an iPad as a Tessera screen. Creating an iPad preset opens its dashboard immediately in the same browser. The add-on keeps the virtual screen and its saved layout, so the same dashboard is available to every browser connected to that add-on. **Override resolution or grid** can adjust the preset before creating it. The largest presets raise the canvas side limit to 3072 pixels, with at most 6 Mi pixels so the drawing buffers stay bounded (`model/preview.ts`, `install/NameStep.vue`).
 
 Virtual screens created by older versions were kept only in one browser. After the first inventory answer has loaded the editor, the editor uploads those records in the background and keeps a pre-migration backup in that browser. Migration never holds up the inventory or New screen. Each legacy conversion and upload has a 30-second wait; a slow or failed record stays local and does not mark a healthy add-on offline. A record is removed from local storage only after its exact uploaded snapshot is safely on the add-on. A record edited during upload, a different server record with the same id, or a record the editor cannot read stays local for review instead of being overwritten. Temporary add-on failures can be retried on the next refresh; a conflicting record is not retried automatically.
+
+The **Dashboards** page (`#/dashboards`, `DashboardLauncher.vue`) is a lightweight launcher for a device that should not load Home Assistant's full interface. It starts only the shared inventory and language, lists large direct links, copies addresses and makes QR codes locally with the pinned `qrcode-generator` package. Direct links are built from the add-on's ingress path, not Home Assistant's outer `/config/...` route (`model/dashboard-links.ts`). They contain no password or access token and still use Home Assistant's normal sign-in. A failed inventory load says so and offers Retry.
+
+Virtual browser dashboards hide the floating header, connection overlay and device-control prompt, and fill the available screen while preserving the glass's aspect ratio and safe-area insets. This applies to existing virtual screens too, without recreation or migration. These are still browser-rendered design canvases, not native iPad applications or paired hardware. Physical-screen dashboards keep the explicit device-control confirmation described below.
 
 The dashboard reads the screen's saved `page_document` and its `sourceGrid`, never the editor's draft. Opening it does
 not select the screen or discard unsaved work. A tap, hold and swipe work as on the glass. **Taps control devices** is

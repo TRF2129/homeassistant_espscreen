@@ -20,6 +20,8 @@ export const router = createRouter({
     // A screen as a live dashboard in this browser (components/DashboardView.vue): its saved layout, walked through with
     // taps that control Home Assistant, on the whole page. The address can be kept and opened on a tablet of its own.
     { path: "/dashboard/:id", name: "dashboard", component: Nothing },
+    // A lightweight list of direct dashboard links for tablets and other simple browsers.
+    { path: "/dashboards", name: "dashboards", component: Nothing },
     // Settings opens on the list of its parts; a part (model/settings-parts.ts) is a page of its own.
     { path: `/settings/:part(${APP_SETTINGS_PARTS.join("|")})?`, name: "settings", component: Nothing },
     { path: "/new-screen", name: "new-screen", component: Nothing },

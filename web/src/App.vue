@@ -11,6 +11,7 @@ import ConfirmDialog from "./components/ConfirmDialog.vue";
 import ConnectionBar from "./components/ConnectionBar.vue";
 import ScreenView from "./components/ScreenView.vue";
 import DashboardView from "./components/DashboardView.vue";
+import DashboardLauncher from "./components/DashboardLauncher.vue";
 import EmptyState from "./components/EmptyState.vue";
 import HomeView from "./components/HomeView.vue";
 import AppSettingsView from "./components/AppSettingsView.vue";
@@ -42,6 +43,7 @@ const dragging = useDragStore();
 const doc = useDocumentStore();
 const builds = useBuildsStore();
 const view = computed(() => {
+  if (ui.route === "#dashboards") return DashboardLauncher;
   if (ui.route === "#settings") return AppSettingsView;
   if (ui.route === "#new-screen") return InstallerView;
   if (ui.route === "#firmware") return FirmwareView;
@@ -72,15 +74,22 @@ onKeyStroke("Escape", () => { ui.sideOpen = false; }, { target: document });
 // The welcome tour (components/WelcomeTour.vue) opens by itself once in a browser that never showed it, as soon as the
 // add-on has answered, so it lies over the editor as it is and not over its loading page. A dashboard opened by its own
 // address is not the editor: nothing lies over the glass.
-watch(() => inv.loaded, (loaded) => { if (loaded && !ui.welcomeSeen && ui.route !== "#dashboard") ui.openWelcome(); }, { immediate: true });
+watch(() => inv.loaded, (loaded) => { if (loaded && !ui.welcomeSeen && ui.route !== "#dashboard" && ui.route !== "#dashboards") ui.openWelcome(); }, { immediate: true });
 // ⌘K (Ctrl+K) opens the search from anywhere in the editor, unless a question is open. A standalone dashboard has no search.
-onKeyStroke((e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !question.value && ui.route !== "#dashboard",
+onKeyStroke((e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !question.value && !['#dashboard', '#dashboards'].includes(ui.route || ''),
   (e) => { e.preventDefault(); ui.palette = !ui.palette; }, { target: document });
 </script>
 
 <template>
+  <!-- Standalone dashboard views do not mount the editor sidebar or the overview's live previews. -->
+  <template v-if="ui.route === '#dashboards'">
+    <main class="launcher-main">
+      <ConnectionBar />
+      <DashboardLauncher />
+    </main>
+  </template>
   <!-- A screen as a dashboard (components/DashboardView.vue): the whole page is its glass, with none of the editor around it. -->
-  <template v-if="ui.route === '#dashboard'">
+  <template v-else-if="ui.route === '#dashboard'">
     <DashboardView />
     <ConfirmDialog />
   </template>

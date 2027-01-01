@@ -211,6 +211,7 @@ const lastLog = () => {
           </PopoverContent>
         </PopoverPortal>
       </PopoverRoot>
+      <button id="open-dashboards" type="button" class="nav-item" data-tip="dashboards" v-tooltip="tip('dashboards', t('editor.dashboard.launcher.title'))" :aria-current="ui.route === '#dashboards' ? 'true' : 'false'" @click="ui.go('#dashboards')"><Icon name="monitor-dashboard" /><span class="txt">{{ t("editor.dashboard.launcher.title") }}</span></button>
       <button v-if="plugins.pluginsEnabled" id="open-plugins" type="button" class="nav-item" data-tip="plugins" v-tooltip="tip('plugins', t('editor.nav.plugins'))" :aria-current="ui.route === '#plugins' ? 'true' : 'false'" @click="ui.go('#plugins')"><Icon name="puzzle-outline"/><span class="txt">{{ t("editor.nav.plugins") }}</span><span v-if="pluginBuilds()" class="spin small" role="img" :aria-label="t('editor.build.plugins')"></span></button>
       <button id="open-events" type="button" class="nav-item" data-tip="events" v-tooltip="tip('events', t('editor.nav.events'))" :aria-current="ui.route === '#events' ? 'true' : 'false'" @click="ui.go('#events')"><span class="mdi">{{ glyph("F073C") }}</span><span class="txt">{{ t("editor.nav.events") }}</span></button>
     </div>

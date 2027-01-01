@@ -18,7 +18,7 @@ import { APP_SETTINGS_PARTS, SCREEN_SETTINGS_PARTS, type AppSettingsPart, type S
 
 // ---- Routes: the pages of the app as the code names them, "" for the main view (the open screen, else the overview) ----
 // The address itself is the router's (router.ts: #/settings, #/screens/<id>, ...); these names stay for every caller.
-export const routes = ["", "#settings", "#new-screen", "#firmware", "#events", "#override", "#plugins", "#report", "#icons", "#dashboard"] as const;
+export const routes = ["", "#settings", "#new-screen", "#firmware", "#events", "#override", "#plugins", "#report", "#icons", "#dashboard", "#dashboards"] as const;
 /** A part of Events (#/events/<kind>): one of EVENT_PARTS (model/settings-parts.ts) or a source of signals by its id. */
 export type EventKind = string;
 export type Route = (typeof routes)[number];

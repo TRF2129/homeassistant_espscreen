@@ -70,6 +70,20 @@ describe("the dashboard", () => {
     expect(wrapper.find(".dashboard-glass").attributes("style")).toContain("480 / 480");
   });
 
+  it("shows an iPad dashboard without header, control prompt or connection chrome", async () => {
+    home([screen({ id: "virtual.ipad", name: "iPad", virtual: true })]);
+    await useUiStore().openDashboard("virtual.ipad");
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    expect(wrapper.find(".dashboard").classes()).toContain("native");
+    expect(wrapper.find(".dashboard-head").exists()).toBe(false);
+    expect(wrapper.find("#dashboard-control").exists()).toBe(false);
+    expect(wrapper.find(".dashboard-conn").exists()).toBe(false);
+    expect(wrapper.find(".dashboard-name").exists()).toBe(false);
+    expect(preview(wrapper).props("walk")).toEqual({ control: false });
+    expect(question.value).toBeNull();
+  });
+
   it("starts read-only and asks before taps control devices, without keeping that choice", async () => {
     home();
     localStorage.setItem("esp-screens.dashboard-control", "1");
@@ -248,6 +262,21 @@ describe("the dashboard", () => {
     await empty.find(".dashboard-panel .btn.primary").trigger("click");
     await flushPromises();
     expect(useScreenStore().selected).toBe("text.hall");
+  });
+
+  it("offers a retry instead of spinning forever when the inventory cannot load", async () => {
+    const inv = useInventoryStore();
+    inv.inventory = { screens: [], entities: [] } as any;
+    inv.loaded = false;
+    inv.reachable = false;
+    const refresh = vi.spyOn(inv, "refresh").mockResolvedValue();
+    await useUiStore().openDashboard("text.hall");
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    expect(wrapper.find(".dashboard-panel").text()).toContain(t("editor.dashboard.load_failed"));
+    expect(wrapper.find(".spin").exists()).toBe(false);
+    await wrapper.find("#dashboard-load-retry").trigger("click");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("says when the browser cannot run the firmware at all", async () => {

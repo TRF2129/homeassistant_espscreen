@@ -4802,7 +4802,20 @@
       "no_glass": "The preview does not know this screen's kind of glass.",
       "retry": "Try again",
       "back": "Back",
-      "open_editor": "Open in the editor"
+      "open_editor": "Open in the editor",
+      "load_failed": "The screens could not be loaded. Check the connection and try again.",
+      "launcher": {
+        "title": "Dashboards",
+        "hint": "Open a saved dashboard directly, without the full Home Assistant interface.",
+        "copy_index": "Copy launcher link",
+        "empty": "Save a screen layout first, then its dashboard will appear here.",
+        "open": "Open {name} dashboard",
+        "copy": "Copy link",
+        "qr": "QR code",
+        "qr_label": "QR code for the {name} dashboard",
+        "qr_hint": "Scan with the device that will show this dashboard.",
+        "auth": "These links use this Home Assistant address. The device may ask you to sign in. Links do not contain a password or access token."
+      }
     },
     "inspector": {
       "kind": {

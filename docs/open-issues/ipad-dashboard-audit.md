@@ -65,6 +65,10 @@ several persistence defects outside the new presets.
 - The dashboard firmware key includes saved revision, grid, board and display fields. Overlapping wake-lock requests
   keep only the latest sentinel and release stale ones.
 - Previously valid large saved canvases remain readable. New and edited canvases use the shared side and area limits.
+- Standalone dashboard links preserve the ingress root instead of copying Home Assistant's outer route. The lightweight
+  Dashboards launcher starts only inventory and language, offers direct links and local QR codes, and shows Retry on a
+  failed load. Virtual dashboards hide their floating header and control prompt; physical dashboards retain explicit
+  device-control confirmation. Existing and new virtual screens share the clean presentation, without a metadata migration.
 
 ## Verification completed
 
@@ -74,6 +78,8 @@ several persistence defects outside the new presets.
   `tests/components.spec.ts`.
 - Focused backend run: 162 tests and 43 subtests passed across virtual registry/API, preview questions, editor live,
   page delivery, page API, layout store, app image and function length suites.
+- The dashboard launcher and native-presentation change passed its focused frontend tests and both vue-tsc checks.
+  No broad suite was run for this change.
 - Additional focused runs covered configured-action validation, stale-action rejection, migration concurrency,
   workspace conflicts, virtual removal, dashboard revision remounts and wake-lock races.
 - Native large-canvas tests cover 12 preset orientations and over-cap refusal. The final native rebuild, full native
