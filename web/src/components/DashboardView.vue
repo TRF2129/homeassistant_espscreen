@@ -41,12 +41,48 @@ async function toggleControl() {
 const native = computed(() => screen.value?.virtual === true);
 // A virtual screen is a browser canvas, but it is still a dashboard: taps can control Home Assistant when enabled.
 const walk = computed(() => ({ control: control.value }));
+
+// Full screen on an iPad dashboard: the browser's Fullscreen API when it has one, otherwise the same full-page mode
+// without browser chrome. The connection bar and the screen's own name, "Virtual preview" and "Look only" labels stand
+// out of the way, while the floating controls stay available so full screen is never a dead end. The full-screen key
+// exits it again.
+const dashboard = ref<HTMLElement | null>(null), fullscreen = ref(false), apiFullscreen = ref(false);
+type FullscreenDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
+type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+const fullscreenElement = () => (window.document as FullscreenDocument).fullscreenElement ?? (window.document as FullscreenDocument).webkitFullscreenElement ?? null;
+function syncFullscreen() {
+  if (dashboard.value && fullscreenElement() === dashboard.value) { fullscreen.value = true; apiFullscreen.value = true; }
+  else if (apiFullscreen.value) { fullscreen.value = false; apiFullscreen.value = false; }
+}
+async function toggleFullscreen() {
+  stir();
+  if (fullscreen.value) {
+    fullscreen.value = false;
+    apiFullscreen.value = false;
+    try {
+      const doc = window.document as FullscreenDocument;
+      if (doc.fullscreenElement && doc.exitFullscreen) await doc.exitFullscreen();
+      else if (doc.webkitFullscreenElement) await doc.webkitExitFullscreen?.();
+    } catch { /* the page already left full screen */ }
+    return;
+  }
+  fullscreen.value = true;
+  const element = dashboard.value as FullscreenElement | null;
+  const request = element?.requestFullscreen ?? element?.webkitRequestFullscreen;
+  if (!request) return;
+  try {
+    await request.call(element);
+    apiFullscreen.value = fullscreenElement() === element;
+  } catch { apiFullscreen.value = false; /* no element full screen here: the CSS full-page mode still stands */ }
+}
+function escapeFullscreen(event: KeyboardEvent) { if (event.key === "Escape" && fullscreen.value) void toggleFullscreen(); }
 const ready = ref(false), failed = ref(""), round = ref(0);
 // Another screen in the same component starts with a clean slate, not the last screen's error or first frame.
 watch(() => ui.dashboardScreen, () => { control.value = false; ready.value = false; failed.value = ""; note.value = ""; round.value += 1; });
 // Its own pixels where the page has room for them, whole where it has not: the glass fills the page, letterboxed.
 const width = computed(() => {
   if (!glass.value) return "";
+  if (fullscreen.value) return `min(100vw, calc(100dvh * ${glass.value.width / glass.value.height}))`;
   if (native.value) {
     const ratio = glass.value.width / glass.value.height;
     return `min(calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * ${ratio}))`;
@@ -93,13 +129,24 @@ watch(seen, (now) => {
   if (now === "hidden") { lockWanted = false; lockFlight++; void lock?.release().catch(() => {}); lock = null; }
   else void keepAwake();
 });
-onMounted(() => { stir(); void keepAwake(); });
-onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().catch(() => {}); lock = null; });
+onMounted(() => {
+  stir(); void keepAwake();
+  window.document.addEventListener("fullscreenchange", syncFullscreen);
+  window.document.addEventListener("webkitfullscreenchange", syncFullscreen);
+  window.document.addEventListener("keydown", escapeFullscreen);
+});
+onBeforeUnmount(() => {
+  lockWanted = false; lockFlight++; void lock?.release().catch(() => {}); lock = null;
+  window.document.removeEventListener("fullscreenchange", syncFullscreen);
+  window.document.removeEventListener("webkitfullscreenchange", syncFullscreen);
+  window.document.removeEventListener("keydown", escapeFullscreen);
+  if (fullscreen.value) void toggleFullscreen();
+});
 </script>
 
 <template>
-  <div class="dashboard" :class="{ native: native }" :style="colours" @pointerdown="stir">
-    <ConnectionBar class="dashboard-conn" />
+  <div ref="dashboard" class="dashboard" :class="{ native: native, fullscreen: fullscreen }" :style="colours" @pointerdown="stir">
+    <ConnectionBar v-if="!fullscreen" class="dashboard-conn" />
     <!-- The glass itself, as the screen's own firmware draws it, under a finger as on the panel. -->
     <template v-if="inv.loaded && screen && document && glass && who.able && !failed">
       <div class="dashboard-glass" :style="{ width, aspectRatio: `${glass.width} / ${glass.height}` }">
@@ -109,9 +156,11 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
           @failed="(message, final) => { if (final) failed = message; else say(message); }" />
         <span v-if="!ready" class="dashboard-wait" role="status"><span class="spin" aria-hidden="true"></span>{{ t("editor.preview.drawing") }}</span>
       </div>
-      <header class="dashboard-head" :class="{ idle: !lively }" @pointerenter="stir">
-        <span class="dashboard-name">{{ screen.name }}<small v-if="screen.virtual">{{ t("editor.preview.virtual") }}</small><small v-if="!control" class="look-only">{{ t("editor.dashboard.look_only") }}</small></span>
+      <header class="dashboard-head" :class="{ idle: !lively, alone: fullscreen }" @pointerenter="stir">
+        <span v-if="!fullscreen" class="dashboard-name">{{ screen.name }}<small v-if="screen.virtual">{{ t("editor.preview.virtual") }}</small><small v-if="!control" class="look-only">{{ t("editor.dashboard.look_only") }}</small></span>
         <span class="dashboard-keys">
+          <button v-if="native" type="button" class="dashboard-key" :class="{ on: fullscreen }" id="dashboard-fullscreen" :aria-pressed="fullscreen"
+            :title="t(fullscreen ? 'editor.dashboard.exit_fullscreen' : 'editor.dashboard.fullscreen')" :aria-label="t(fullscreen ? 'editor.dashboard.exit_fullscreen' : 'editor.dashboard.fullscreen')" @click="void toggleFullscreen()"><Icon name="resize" /></button>
           <button type="button" class="dashboard-key" :class="{ on: control }" id="dashboard-control" :aria-pressed="control"
             :title="t('editor.preview.control')" :aria-label="t('editor.preview.control')" @click="void toggleControl()"><Icon name="gesture-tap" /></button>
           <button v-if="framed" type="button" class="dashboard-key" id="dashboard-own-tab" :title="t('editor.dashboard.own_tab')" :aria-label="t('editor.dashboard.own_tab')" @click="openOwn"><Icon name="open-in-new" /></button>
@@ -192,5 +241,8 @@ onBeforeUnmount(() => { lockWanted = false; lockFlight++; void lock?.release().c
 .dashboard.native { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 .dashboard.native .dashboard-glass { max-width: 100%; max-height: 100%; }
 .dashboard.native .dashboard-glass :deep(canvas) { max-width: 100%; max-height: 100%; }
+.dashboard.fullscreen { padding: 0; }
+.dashboard.fullscreen .dashboard-glass { max-width: 100vw; max-height: 100dvh; }
+.dashboard-head.alone { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .dashboard-head { transition: none; } }
 </style>

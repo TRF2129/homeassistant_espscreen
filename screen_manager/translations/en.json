@@ -4794,6 +4794,8 @@
       "control_enable": "Allow device control",
       "control_detail": "Taps can now switch Home Assistant devices and change this screen's settings. Switch control off again at any time with the tap key.",
       "own_tab": "Open in a new tab",
+      "fullscreen": "Full screen",
+      "exit_fullscreen": "Exit full screen",
       "exit": "Back to the editor",
       "loading": "Loading your screens…",
       "unknown": "This address names a screen this home does not have.",

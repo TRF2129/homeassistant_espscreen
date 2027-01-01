@@ -66,6 +66,7 @@ describe("the dashboard", () => {
     expect(stub.props("walk")).toEqual({ control: false });
     expect(stub.props("glass")).toMatchObject({ width: 480, height: 480, columns: 2, rows: 3, board: "guition" });
     expect(wrapper.find(".dashboard-name").text()).toContain("Hall");
+    expect(wrapper.find("#dashboard-fullscreen").exists()).toBe(false);
     // The glass fills the page at its own shape.
     expect(wrapper.find(".dashboard-glass").attributes("style")).toContain("480 / 480");
   });
@@ -80,12 +81,32 @@ describe("the dashboard", () => {
     expect(wrapper.find("#dashboard-control").exists()).toBe(true);
     expect(wrapper.find("#dashboard-exit").exists()).toBe(true);
     expect(wrapper.find(".dashboard-name").text()).toContain("iPad");
+    expect(wrapper.find("#dashboard-fullscreen").exists()).toBe(true);
     expect(preview(wrapper).props("walk")).toEqual({ control: false });
     // Taps can be enabled here as on any other dashboard.
     await wrapper.find("#dashboard-control").trigger("click");
     answer(true);
     await flushPromises();
     expect(preview(wrapper).props("walk")).toEqual({ control: true });
+  });
+
+  it("enters full screen on an iPad dashboard and hides the labels while keeping the controls available", async () => {
+    home([screen({ id: "virtual.ipad", name: "iPad", virtual: true })]);
+    await useUiStore().openDashboard("virtual.ipad");
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    await wrapper.find("#dashboard-fullscreen").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".dashboard").classes()).toContain("fullscreen");
+    expect(wrapper.find(".dashboard-name").exists()).toBe(false);
+    expect(wrapper.find(".look-only").exists()).toBe(false);
+    expect(wrapper.find(".dashboard-conn").exists()).toBe(false);
+    expect(wrapper.find("#dashboard-fullscreen").attributes("aria-pressed")).toBe("true");
+    expect(wrapper.find("#dashboard-control").exists()).toBe(true);
+    await wrapper.find("#dashboard-fullscreen").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".dashboard").classes()).not.toContain("fullscreen");
+    expect(wrapper.find(".dashboard-name").exists()).toBe(true);
   });
 
   it("starts read-only and asks before taps control devices, without keeping that choice", async () => {
