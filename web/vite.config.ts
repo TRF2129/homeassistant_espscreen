@@ -104,13 +104,28 @@ export function packedFirmware(): Plugin {
 export const translations = (runtimeOnly = true) =>
   VueI18n({ include: [join(TRANSLATIONS, "*.json")], runtimeOnly, compositionOnly: true, fullInstall: true, dropMessageCompiler: runtimeOnly });
 
+// The standalone chooser lives one directory below the add-on root. Its HTML must reach assets and the editor at ../,
+// while the normal editor keeps ./. A tiny post-build transform changes only dashboards.html.
+function standalonePaths(): Plugin {
+  return {
+    name: "esp-screens-standalone-paths",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const page = bundle["dashboards.html"];
+      if (page?.type === "asset" && typeof page.source === "string") {
+        page.source = page.source.replaceAll("\"./assets/", "\"../assets/");
+      }
+    },
+  };
+}
+
 // The add-on serves the built page from screen_manager/app/static behind Home Assistant ingress,
 // which lives on a sub path with a token. Everything is relative so the page works there and on
 // a bare http://127.0.0.1:8099 (SCREEN_DEV). The Python server keeps serving /api; only the static
 // files change. `npm run dev` proxies /api to a running server (the demo home or SCREEN_DEV).
 export default defineConfig({
   base: "./",
-  plugins: [editorTexts(), packedFirmware(), firmwareTheme(), previewAgePlugin(), translations(), vue()],
+  plugins: [editorTexts(), packedFirmware(), firmwareTheme(), previewAgePlugin(), translations(), vue(), standalonePaths()],
   // No vue-i18n devtools in the build; its other switches come from the plugin above.
   define: { __INTLIFY_PROD_DEVTOOLS__: false },
   build: {
