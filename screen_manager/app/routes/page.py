@@ -13,12 +13,19 @@ class Page(Controller):
     def __init__(self, editor):
         super().__init__(editor)
         self.html = (editor.static / 'index.html').read_text()
+        self.dashboards_html = (editor.static / 'dashboards.html').read_text()
 
     def routes(self):
         return [
             web.get('/', self.index),
+            web.get('/dashboards/', self.dashboards),
             web.get('/sw.js', self.own_worker),
         ]
+
+    async def dashboards(self, request):
+        # A bookmarkable chooser outside Home Assistant's interface. It has its own small entry, not the editor bundle.
+        return web.Response(text=(self.editor.static / 'dashboards.html').read_text() if self.editor.development else self.dashboards_html,
+                            content_type='text/html')
 
     async def index(self, request):
         # SCREEN_DEV reads the file every time, so a fresh `npm run build` shows up without a restart.

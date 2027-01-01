@@ -1,7 +1,7 @@
 import VueI18n from "@intlify/unplugin-vue-i18n/vite";
 import vue from "@vitejs/plugin-vue";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { pageTexts, TRANSLATIONS } from "./translations";
 import { firmwareTheme } from "./firmware-theme";
@@ -114,6 +114,12 @@ export default defineConfig({
   // No vue-i18n devtools in the build; its other switches come from the plugin above.
   define: { __INTLIFY_PROD_DEVTOOLS__: false },
   build: {
+    rollupOptions: {
+      input: {
+        index: resolve(import.meta.dirname, "index.html"),
+        dashboards: resolve(import.meta.dirname, "dashboards.html"),
+      },
+    },
     outDir: "../screen_manager/app/static",
     emptyOutDir: false,
     // The oldest browser the editor starts in: the Safari of an iPad that gets no newer one (an iPad Air 2, iPadOS 15). It

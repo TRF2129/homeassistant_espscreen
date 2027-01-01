@@ -51,6 +51,22 @@ class Assets(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((asset.status, await asset.read()), (200, (STATIC / script).read_bytes()))
                 self.assertEqual((await client.get('/static/app.js')).status, 404)
 
+    async def test_the_standalone_dashboard_chooser_is_separate_from_the_editor(self):
+        editor = (STATIC / 'index.html').read_text()
+        chooser = (STATIC / 'dashboards.html').read_text()
+        self.assertNotEqual(editor, chooser)
+        self.assertRegex(chooser, r'assets/dashboards-[\w-]+\.js')
+        self.assertNotIn('src/main.ts', chooser)
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = Manager(test_scaling.fake_ha(), Path(tmp) / 'screens.json')
+            async with TestClient(TestServer(create_app(manager, True))) as client:
+                response = await client.get('/dashboards/')
+                self.assertEqual(response.status, 200)
+                self.assertEqual(await response.text(), chooser)
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                self.assertEqual((await client.get('/')).status, 200)
+                self.assertEqual(await (await client.get('/')).text(), editor)
+
     async def test_hashed_assets_are_kept_and_the_page_and_api_never(self):
         # A hashed file never changes under its name: the browser keeps it instead of fetching ~310 KB on every open
         # (app 0.2.78). `private`, as the request behind ingress carries Home Assistant's session.

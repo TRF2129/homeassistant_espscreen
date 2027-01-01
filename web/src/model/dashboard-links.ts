@@ -31,7 +31,7 @@ export function dashboardLink(screen: Pick<Screen, "id">, base = editorBase()): 
   return `${base}#/dashboard/${encodeURIComponent(screen.id)}`;
 }
 
-/** The lightweight dashboard list, using the same editor bundle and ingress authentication. */
+/** The standalone chooser outside Home Assistant's interface, for a bookmark or iPad Home Screen icon. */
 export function dashboardIndexLink(base = editorBase()): string {
-  return `${base}#/dashboards`;
+  return new URL("dashboards/", base).href;
 }

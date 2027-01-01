@@ -6,7 +6,7 @@ describe("direct dashboard links", () => {
   it("keeps the ingress path and drops the outer Home Assistant route, query and hash", () => {
     const base = "https://ha.example/api/hassio_ingress/abc123/";
     expect(dashboardLink({ id: "virtual.ipad mini/1" }, base)).toBe(`${base}#/dashboard/virtual.ipad%20mini%2F1`);
-    expect(dashboardIndexLink(base)).toBe(`${base}#/dashboards`);
+    expect(dashboardIndexLink(base)).toBe(`${base}dashboards/`);
     expect(addonBase("https://ha.example/api/hassio_ingress/abc123/index.html?x=1#/screens/a")).toBe(base);
   });
 
