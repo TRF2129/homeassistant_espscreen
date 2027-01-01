@@ -180,9 +180,7 @@ class VirtualScreens(Controller):
             record = self.manager.virtual_store.get(identifier)
             if record and record.get('format') == FORMAT:
                 source = record.get('sourceGrid') or {}
-                columns, rows = source.get('columns'), source.get('rows')
-                if not (type(columns) is int and type(rows) is int and 1 <= columns <= 8 and 1 <= rows <= 8
-                        and columns * rows <= 64):
+                if not takes_virtual_grid(candidate, source.get('columns'), source.get('rows')):
                     raise LayoutError(t('addon.errors.pages.adaptation'))
             metadata = self.manager.virtual_screens.update_shape(identifier, patch, revision)
         self.manager.notify()

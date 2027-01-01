@@ -28,6 +28,7 @@ import { cut } from "../model/pixels";
 import { pictureLine, turnOf } from "../model/turns";
 import { within } from "../model/within";
 import { allTiles } from "../model/page-tiles";
+import { sameValue } from "../model/pages";
 
 const inv = useInventoryStore();
 const doc = useDocumentStore();
@@ -160,8 +161,9 @@ async function receive() {
   if (!module || disposed || !document) return;
   const revision = ++generation;
   refreshLater.stop();
-  // New values alone are no reason to hold the picture back: the firmware shows what it has until they are in.
-  const fresh = document !== handed;
+  // New values alone are no reason to hold the picture back: the firmware shows what it has until they are in. A new
+  // inventory object with the same layout content is not a new layout.
+  const fresh = !handed || !sameValue(document, handed);
   receiving += fresh ? 1 : 0; receivedAt = performance.now();
   // An app that went away under the page (a restart) may never answer: the layout is given up and asked for again,
   // or nothing would be drawn, nor asked, for as long as the page stands (model/within.ts).
@@ -206,7 +208,7 @@ async function receive() {
     session!.deliver({ op: 'ping' }, result.revision);
     if (whole && props.manual) module._preview_keep_pages?.(KEPT_PAGES);
     // The firmware has this layout now; one it did not take (refused, or the add-on away) leaves it behind.
-    if (document === layout()) behind = false;
+    if (handed && (document === layout() || sameValue(document, layout()))) behind = false;
     error.value = "";
     synced = true;
     emit("synced", whole || told ? null : changed, document);

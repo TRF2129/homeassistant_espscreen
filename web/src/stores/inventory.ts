@@ -228,36 +228,30 @@ export const useInventoryStore = defineStore("inventory", () => {
     return () => { followers.delete(follower); };
   }
   const arrived = () => { for (const follower of followers) follower(); };
-  // Keep the existing object for a screen whose serialized view did not change, so dependents (previews, dashboards) do
-  // not see a new screen identity on every live inventory or poll.
-  function keepScreens(next: Screen[], previous: Screen[]): Screen[] {
-    if (!previous.length) return next;
-    const old = new Map(previous.map((screen) => [screen.id, screen]));
-    return next.map((screen) => {
-      const before = old.get(screen.id);
-      if (!before) return screen;
-      try { return JSON.stringify(before) === JSON.stringify(screen) ? before : screen; }
-      catch { return screen; }
-    });
-  }
   // Two orderings, apart on purpose: `refreshSeq` orders full/light requests among themselves, `answerMark` counts every
   // inventory that arrived (a refresh answer or a live message) so an older failure cannot mark a newer connection
   // offline. A live message never cancels a full load of the catalogue: the full answer still lands, keeping the live
   // screens it overlapped.
-  let fullSeq = 0, lightSeq = 0, answerMark = 0, pendingFull: number | undefined;
+  let requestSeq = 0, answerMark = 0, pendingFull: number | undefined;
   async function refresh(full = true) {
-    const asked = full ? ++fullSeq : ++lightSeq, before = answerMark, previousScreens = inventory.value.screens;
+    const asked = ++requestSeq, before = answerMark;
     try {
       const data = await getJson(full ? "inventory" : "inventory?light=1");
-      // A full load is superseded only by another full load, never by a light poll; a light answer is dropped if
+      // A newer refresh request supersedes an older one, full or light. A live message never cancels a full load of the
+      // catalogue: the full answer still lands, keeping the live screens it overlapped. A light answer is dropped if
       // anything newer arrived while it was on its way (it carries no catalogue).
-      if (full ? asked !== fullSeq : asked !== lightSeq || before !== answerMark) return;
+      if (asked !== requestSeq) {
+        if (full && !loaded.value && !pendingFull) {
+          pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);
+        }
+        return;
+      }
+      if (!full && before !== answerMark) return;
       if (data.csrf) setCsrf(data.csrf);
-      // A full answer that overlapped a live message keeps the live screens while taking the catalogue from the full answer.
       const liveScreens = full && before !== answerMark ? [...inventory.value.screens] : null;
       inventory.value = full ? data : { ...inventory.value, ...data };
       inventory.value.build_server = newerServer(data.build_server);
-      inventory.value.screens = keepScreens(liveScreens ?? [...data.screens || []], previousScreens);
+      inventory.value.screens = liveScreens ?? [...data.screens || []];
       reachable.value = true;
       answerMark++;
       if (full) {
@@ -266,8 +260,7 @@ export const useInventoryStore = defineStore("inventory", () => {
       }
       arrived();
     } catch {
-      if ((full ? asked === fullSeq : asked === lightSeq) && before === answerMark) reachable.value = false;
-      // A full load that could not land gets another chance soon instead of waiting a poll interval.
+      if (asked === requestSeq && before === answerMark) reachable.value = false;
       if (full && !loaded.value && !pendingFull) {
         pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);
       }
@@ -276,9 +269,8 @@ export const useInventoryStore = defineStore("inventory", () => {
   function applyLive(data: Partial<Inventory>) {
     answerMark++;
     if (data.csrf) setCsrf(data.csrf);
-    const previousScreens = inventory.value.screens;
     inventory.value = { ...inventory.value, ...data, build_server: newerServer(data.build_server) } as Inventory;
-    inventory.value.screens = keepScreens([...(data.screens || previousScreens)], previousScreens);
+    inventory.value.screens = [...(data.screens || inventory.value.screens)];
     arrived();
   }
 
