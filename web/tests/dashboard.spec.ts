@@ -129,6 +129,24 @@ describe("the dashboard", () => {
     expect(preview(wrapper).props("walk")).toEqual({ control: true });
   });
 
+  it("keeps the full screen controls reachable when the firmware cannot draw", async () => {
+    home([screen({ id: "virtual.ipad", name: "iPad", virtual: true })]);
+    await useUiStore().openDashboard("virtual.ipad");
+    const wrapper = mount(DashboardView);
+    await flushPromises();
+    await wrapper.find("#dashboard-fullscreen").trigger("click");
+    await flushPromises();
+    preview(wrapper).vm.$emit("failed", "out of memory", true);
+    await flushPromises();
+    expect(wrapper.find(".dashboard-panel").text()).toContain("out of memory");
+    expect(wrapper.find(".dashboard-head").exists()).toBe(true);
+    expect(wrapper.find("#dashboard-fullscreen").exists()).toBe(true);
+    expect(wrapper.find("#dashboard-exit").exists()).toBe(true);
+    await wrapper.find("#dashboard-fullscreen").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".dashboard").classes()).not.toContain("fullscreen");
+  });
+
   it("starts read-only and asks before taps control devices, without keeping that choice", async () => {
     home();
     localStorage.setItem("esp-screens.dashboard-control", "1");

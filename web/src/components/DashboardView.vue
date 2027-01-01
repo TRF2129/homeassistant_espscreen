@@ -80,8 +80,11 @@ async function toggleFullscreen() {
 }
 function dashboardTap(event: MouseEvent) {
   stir();
-  if (!fullscreen.value || !(event.target as Element | null)?.closest?.(".dashboard-glass")) return;
+  if (!fullscreen.value) return;
+  const target = event.target as Element | null;
+  if (target?.closest?.(".dashboard-head")) return;
   if (menuOpen.value) { menuOpen.value = false; lastTapAt = 0; return; }
+  if (!target?.closest?.(".dashboard-glass")) return;
   const now = Date.now(), near = Math.abs(event.clientX - lastTapX) <= 24 && Math.abs(event.clientY - lastTapY) <= 24;
   if (now - lastTapAt <= 350 && near) { menuOpen.value = true; lastTapAt = 0; }
   else { lastTapAt = now; lastTapX = event.clientX; lastTapY = event.clientY; }
@@ -170,17 +173,6 @@ onBeforeUnmount(() => {
           @failed="(message, final) => { if (final) failed = message; else say(message); }" />
         <span v-if="!ready" class="dashboard-wait" role="status"><span class="spin" aria-hidden="true"></span>{{ t("editor.preview.drawing") }}</span>
       </div>
-      <header v-if="!fullscreen || menuOpen" class="dashboard-head" :class="{ idle: !lively, alone: fullscreen }" @pointerenter="stir">
-        <span v-if="!fullscreen" class="dashboard-name">{{ screen.name }}<small v-if="screen.virtual">{{ t("editor.preview.virtual") }}</small><small v-if="!control" class="look-only">{{ t("editor.dashboard.look_only") }}</small></span>
-        <span class="dashboard-keys">
-          <button v-if="native" type="button" class="dashboard-key" :class="{ on: fullscreen }" id="dashboard-fullscreen" :aria-pressed="fullscreen"
-            :title="t(fullscreen ? 'editor.dashboard.exit_fullscreen' : 'editor.dashboard.fullscreen')" :aria-label="t(fullscreen ? 'editor.dashboard.exit_fullscreen' : 'editor.dashboard.fullscreen')" @click="void toggleFullscreen()"><Icon name="resize" /></button>
-          <button type="button" class="dashboard-key" :class="{ on: control }" id="dashboard-control" :aria-pressed="control"
-            :title="t('editor.preview.control')" :aria-label="t('editor.preview.control')" @click="void toggleControl()"><Icon name="gesture-tap" /></button>
-          <button v-if="framed" type="button" class="dashboard-key" id="dashboard-own-tab" :title="t('editor.dashboard.own_tab')" :aria-label="t('editor.dashboard.own_tab')" @click="openOwn"><Icon name="open-in-new" /></button>
-          <button type="button" class="dashboard-key" id="dashboard-exit" :title="t('editor.dashboard.exit')" :aria-label="t('editor.dashboard.exit')" @click="leave"><Icon name="close" /></button>
-        </span>
-      </header>
       <p v-if="note" class="dashboard-note" role="status">{{ note }}</p>
     </template>
     <!-- What cannot run: said once, with the way out. -->
@@ -218,6 +210,18 @@ onBeforeUnmount(() => {
         </span>
       </template>
     </div>
+    <!-- The controls stay reachable in full screen when nothing can be drawn either, so it is never a trap. -->
+    <header v-if="inv.loaded && screen && (!fullscreen || menuOpen || failed || !document || !glass || !who.able)" class="dashboard-head" :class="{ idle: !lively, alone: fullscreen }" @pointerenter="stir">
+      <span v-if="!fullscreen" class="dashboard-name">{{ screen.name }}<small v-if="screen.virtual">{{ t("editor.preview.virtual") }}</small><small v-if="!control" class="look-only">{{ t("editor.dashboard.look_only") }}</small></span>
+      <span class="dashboard-keys">
+        <button v-if="native" type="button" class="dashboard-key" :class="{ on: fullscreen }" id="dashboard-fullscreen" :aria-pressed="fullscreen"
+          :title="t(fullscreen ? 'editor.dashboard.exit_fullscreen' : 'editor.dashboard.fullscreen')" :aria-label="t(fullscreen ? 'editor.dashboard.exit_fullscreen' : 'editor.dashboard.fullscreen')" @click="void toggleFullscreen()"><Icon name="resize" /></button>
+        <button type="button" class="dashboard-key" :class="{ on: control }" id="dashboard-control" :aria-pressed="control"
+          :title="t('editor.preview.control')" :aria-label="t('editor.preview.control')" @click="void toggleControl()"><Icon name="gesture-tap" /></button>
+        <button v-if="framed" type="button" class="dashboard-key" id="dashboard-own-tab" :title="t('editor.dashboard.own_tab')" :aria-label="t('editor.dashboard.own_tab')" @click="openOwn"><Icon name="open-in-new" /></button>
+        <button type="button" class="dashboard-key" id="dashboard-exit" :title="t('editor.dashboard.exit')" :aria-label="t('editor.dashboard.exit')" @click="leave"><Icon name="close" /></button>
+      </span>
+    </header>
   </div>
 </template>
 
