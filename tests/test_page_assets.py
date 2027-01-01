@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / 'screen_manager/app/static'
@@ -66,6 +67,16 @@ class Assets(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.headers['Cache-Control'], 'no-store')
                 self.assertEqual((await client.get('/')).status, 200)
                 self.assertEqual(await (await client.get('/')).text(), editor)
+                # Resolve the references as a browser does from /dashboards/, not from the add-on root. A ./-relative
+                # asset would look under /dashboards/assets/ and leave the chooser without its script or styles.
+                names = re.findall(r'(?:src|href)="([^"]*assets/[^"]+)"', chooser)
+                self.assertTrue(any(name.endswith('.js') for name in names) and any(name.endswith('.css') for name in names), names)
+                for name in names:
+                    path = urljoin('/dashboards/', name)
+                    asset = await client.get(path)
+                    self.assertEqual(asset.status, 200, path)
+                    self.assertEqual(await asset.read(), (STATIC / path.lstrip('/')).read_bytes(), path)
+                    self.assertEqual(asset.headers['Cache-Control'], 'private, max-age=31536000, immutable', path)
 
     async def test_hashed_assets_are_kept_and_the_page_and_api_never(self):
         # A hashed file never changes under its name: the browser keeps it instead of fetching ~310 KB on every open

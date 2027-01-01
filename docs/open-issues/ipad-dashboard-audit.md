@@ -84,6 +84,12 @@ several persistence defects outside the new presets.
   workspace conflicts, virtual removal, dashboard revision remounts and wake-lock races.
 - Native large-canvas tests cover 12 preset orientations and over-cap refusal. The final native rebuild, full native
   test script, large-canvas test, production web build, and renderer manifest freshness check all passed.
+- Recovery on 2027-01-01 found no uncommitted work after the standalone asset-path commit. Its page asset regression now
+  resolves and requests every script and stylesheet from /dashboards/, so the former ./-relative paths fail with 404.
+  The full frontend suite passed 199 files and 1,874 tests; lint, both type checks and the production build passed, and
+  the build left the committed static assets unchanged. Five page asset tests and 67 related backend tests passed in an
+  isolated Python environment with current dependencies, not the pinned add-on image. Nothing was pushed, deployed or
+  tested on a physical iPad.
 
 The shared-screen commit was deployed to the test add-on, but its authenticated browser flow remains unverified.
 No physical iPad or Safari test has been performed. Node heap measurements are not peak browser memory measurements and do not prove safety on an old iPad.
