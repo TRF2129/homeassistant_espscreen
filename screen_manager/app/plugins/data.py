@@ -301,7 +301,7 @@ class Data:
         out = {}
         if self.virtual_screen(inbox):
             for record in self.store.of(inbox):
-                if record.get('state') == 'failed':
+                if record.get('state') == 'failed' or self.blocked_record(record):
                     continue
                 entry = self.entry_for(record)
                 for saver in (entry.manifest.get('savers') or ()) if entry else ():
@@ -372,13 +372,22 @@ class Data:
 
     def saver_steps(self):
         """Every plugin step of a screensaver with a fetch, on a screen whose screensaver is on: [(inbox, key, entry,
-        saver, options)]."""
+        saver, options)]. Shared virtual screens have their own stored choice under their virtual id."""
         out = []
         manager = self.manager
-        for inbox in list(getattr(manager, 'layouts', None) or {}):
+        screens = list(getattr(manager, 'layouts', None) or {})
+        virtual = getattr(manager, 'virtual_screens', None)
+        if virtual is not None:
+            screens += [metadata['id'] for metadata in virtual.list()]
+        for inbox in screens:
             screen = manager.screen(inbox) if hasattr(manager, 'screen') else None
-            device = (screen or {}).get('device_id')
-            choice = manager.savers.get(device) if device and hasattr(manager, 'savers') else None
+            if screen is not None:
+                choice = manager.saver_choice(screen) if hasattr(manager, 'saver_choice') else None
+            elif self.virtual_screen(inbox) is not None:
+                from virtual_settings import saver_key
+                choice = manager.savers.get(saver_key(inbox)) if hasattr(manager, 'savers') else None
+            else:
+                choice = None
             if not choice or not choice.get('show'):
                 continue
             kinds = self.saver_kinds(inbox)

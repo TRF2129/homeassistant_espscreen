@@ -138,13 +138,18 @@ class Preview(Controller):
         # draws an icon that stands in a text (drawn_text.py).
         board = data['shape'].get('board')
         features = core.PreviewFeatures(board if isinstance(board, str) else '')
+        runs = data.get('plugins') if isinstance(data.get('plugins'), dict) else {}
+        owner = str(data.get('screen') or runs.get('screen') or '')
+        # A virtual screen keeps its plugin records by its own id (with their per-screen secrets and inputs): give the
+        # tile messages that screen, as a physical screen's are given its inbox. Physical previews stay as they were.
+        inbox = owner if self.manager.plugins.virtual_screen(owner) else None
         with drawn_text.drawing({}, True):
-            values = [await self.manager.tile_message(index, tile, lamps=True, features=features) for index, tile in enumerate(tiles)]
+            values = [await self.manager.tile_message(index, tile, lamps=True, features=features,
+                                                      inbox=inbox if core.plugin_tile(tile['entity']) else None)
+                      for index, tile in enumerate(tiles)]
         shown = await self.show_examples(data.get('examples'), tiles, values, grid_of_record(record), features)
         bars = self.bars(layout, features, data.get('bar_examples'))
         sections = core.sections_drawn(features)
-        runs = data.get('plugins') if isinstance(data.get('plugins'), dict) else {}
-        owner = str(data.get('screen') or runs.get('screen') or '')
         context = {'screen': owner, 'shape': data['shape'],
                    'plugins': {'screen': str(runs.get('screen') or ''), 'ids': runs.get('ids') or []}}
         begin, initial_tiles, initial_bars, states = page_delivery.prepare(

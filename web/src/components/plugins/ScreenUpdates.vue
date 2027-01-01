@@ -41,7 +41,7 @@ const go = () => void (props.screen.virtual ? plugins.updateAll(props.screen, li
       <input type="checkbox" :checked="agreed" @change="agree(($event.target as HTMLInputElement).checked)" />
       <span><b>{{ t("editor.plugins.tab.updates_rights", { names: names(asking) }, asking.length) }}</b>{{ t("editor.plugins.consent.agree") }}</span>
     </label>
-    <BuildRoom />
+    <BuildRoom v-if="!screen.virtual" />
     <p v-if="!screen.online && !screen.virtual" class="sp-update-away"><Icon name="information-outline" />{{ t("editor.updates_card.away", { screen: screen.name }) }}</p>
     <button type="button" class="btn primary" id="screen-plugin-update-all" :disabled="!agreed || (!screen.online && !screen.virtual)" @click="go">
       {{ count > 1 ? t("editor.updates_card.go_all") : t("editor.plugins.tab.update_all") }}

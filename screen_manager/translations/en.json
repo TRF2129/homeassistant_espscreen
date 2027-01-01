@@ -5160,6 +5160,7 @@
         "keep_named": "Keep {name}",
         "minutes": "Each build takes a few minutes.",
         "virtual_one": "Applied to {screen} at once, with no build.",
+        "virtual_minutes": "Applied at once: nothing is compiled or sent.",
         "off_set": "Set aside to come off",
         "risk": "At your own risk: every plugin takes memory, and too many can make a screen unstable."
       },
@@ -5192,6 +5193,7 @@
         "build": "When building",
         "build_note": "A change builds {screen} again.",
         "save_build": "Save and build",
+        "save": "Save",
         "run": "Run",
         "too_short": "At least {n} characters."
       },

@@ -34,7 +34,7 @@ const trust = ref(false);
 const blocked = computed(() => plugins.tray.sending || groups.value.some((g) => !plugins.trayReady(g) || over(g.screen, g.plugins) || g.plugins.some((p) => unready(g.screen, p))
   || plugins.trayAlong(g).some((row) => unready(g.screen, row.plugin)))
   || (community.value.length > 0 && !trust.value));
-const minutes = computed(() => (groups.value.every((g) => g.screen.virtual) ? "" : t("editor.plugins.tray.minutes")));
+const minutes = computed(() => (groups.value.every((g) => g.screen.virtual) ? t("editor.plugins.tray.virtual_minutes") : t("editor.plugins.tray.minutes")));
 const builds = computed(() => groups.value.length === 1
   ? (groups.value[0].screen.virtual ? t("editor.plugins.tray.virtual_one", { screen: groups.value[0].screen.name })
     : t("editor.plugins.tray.one_build", { screen: groups.value[0].screen.name }))

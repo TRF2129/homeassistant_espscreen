@@ -54,7 +54,7 @@ const pluginsWithSettings = computed(() => {
   if (!s) return [];
   return [...plugins.index.filter((plugin) => plugins.installedOn(s, plugin.id)), ...plugins.testsOn(s)]
     .filter((plugin, i, all) => all.findIndex((other) => other.id === plugin.id) === i)
-    .filter((plugin) => plugin.settings?.length || (plugin.inputs || []).length || (plugin.parts || []).length);
+    .filter((plugin) => (plugin.settings?.length && !s.virtual) || (plugin.inputs || []).length || (plugin.parts || []).length);
 });
 // A plugin's details on the screen's Plugins tab, opened from here, where its settings used to be.
 const openPlugin = (id: string) => void session.openTab(screen.value!.id, "plugins", id);

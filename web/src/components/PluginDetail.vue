@@ -44,8 +44,9 @@ const hereFlash = computed(() => (here.value ? flashShare(props.plugin, here.val
 // screen (what was filled in once), or a new build of this screen (its own inputs and parts).
 const sharedInputs = computed(() => (props.plugin.inputs || []).filter((input) => input.scope === "all"));
 const buildInputs = computed(() => (props.plugin.inputs || []).filter((input) => input.scope === "screen").length + (props.plugin.parts || []).length);
+const liveSettings = computed(() => Boolean(props.plugin.settings?.length && !here.value?.virtual));
 const hereSettings = computed(() => Boolean(here.value && hereInstalled.value
-  && (props.plugin.settings?.length || sharedInputs.value.length || buildInputs.value)));
+  && (liveSettings.value || sharedInputs.value.length || buildInputs.value)));
 const hereChanged = computed(() => Boolean(here.value && plugins.setupChanged(here.value, props.plugin)));
 
 // ---- What it needs and what it brings ----
@@ -181,7 +182,7 @@ const history = computed(() => (!newsFrom.value ? changesBetween(text(props.plug
   <!-- A plugin this screen runs: all of its settings in one place, in three groups by what a change does. -->
   <section v-if="here && hereSettings" class="pd-section pd-settings" id="plugin-settings">
     <h3>{{ t("editor.plugins.settings.title") }}</h3>
-    <div v-if="plugin.settings?.length && !here?.virtual" class="pd-group" id="plugin-settings-live">
+    <div v-if="liveSettings" class="pd-group" id="plugin-settings-live">
       <p class="pd-group-head"><b>{{ t("editor.plugins.settings.live") }}</b><small>{{ t("editor.plugins.settings.live_note") }}</small></p>
       <PluginSettings :plugin="plugin.id" />
     </div>
@@ -190,11 +191,11 @@ const history = computed(() => (!newsFrom.value ? changesBetween(text(props.plug
       <PluginSetup :plugin="plugin" :screens="[here]" only="shared" />
     </div>
     <div v-if="buildInputs" class="pd-group" id="plugin-settings-build">
-      <p class="pd-group-head"><b>{{ t("editor.plugins.settings.build") }}</b><small>{{ t("editor.plugins.settings.build_note", { screen: here.name }) }}</small></p>
+      <p class="pd-group-head"><b>{{ t(here?.virtual ? "editor.plugins.settings.live" : "editor.plugins.settings.build") }}</b><small>{{ here?.virtual ? t("editor.plugins.settings.live_note") : t("editor.plugins.settings.build_note", { screen: here.name }) }}</small></p>
       <PluginSetup :plugin="plugin" :screens="[here]" only="screen" />
     </div>
     <button v-if="sharedInputs.length || buildInputs" type="button" class="btn primary pd-save" id="plugin-settings-save"
-      :disabled="!hereChanged || hereStatus?.kind === 'building'" @click="plugins.addPlugin([here], plugin)">{{ t("editor.plugins.settings.save_build") }}</button>
+      :disabled="!hereChanged || hereStatus?.kind === 'building'" @click="plugins.addPlugin([here], plugin)">{{ t(here?.virtual ? "editor.plugins.settings.save" : "editor.plugins.settings.save_build") }}</button>
   </section>
 
   <!-- The plugin's README: what to do in Home Assistant, where a key comes from. Its own words, safely shown. -->
@@ -244,7 +245,7 @@ const history = computed(() => (!newsFrom.value ? changesBetween(text(props.plug
     <button type="button" class="btn" id="plugin-forget-go" @click="forget"><Icon name="delete-outline" />{{ t("editor.plugins.forget.go") }}</button>
   </section>
 
-  <section v-if="label !== 'test'" class="pd-section">
+  <section v-if="label !== 'test' && !here?.virtual" class="pd-section">
     <h3>{{ here ? t("editor.plugins.room.title", { screen: here.name }) : t("editor.plugins.room.title_all") }}</h3>
     <template v-if="hereFlash">
       <div class="pd-meter" :class="{ tight: hereFlash.after > 0.9 }" role="meter" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(hereFlash.after * 100)">

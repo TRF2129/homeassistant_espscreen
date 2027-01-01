@@ -205,12 +205,18 @@ class Savers:
         self.notify()
 
     def saver_choice(self, screen):
-        """What a screen's screensaver shows, as chosen for its device (screen_saver)."""
+        """What a screen's screensaver shows, as chosen for its device (screen_saver). A virtual screen has no device:
+        its choice is kept under its own virtual id."""
+        if (screen or {}).get('virtual'):
+            from virtual_settings import saver_key
+            return self.savers.get(saver_key(screen['id']))
         return self.savers.get(screen.get('device_id')) if (screen or {}).get('device_id') else dict(screen_saver.DEFAULT)
 
     def plugin_saver_kind(self, inbox, key):
-        """The manifest's screensaver of a plugin key (plugin:<plugin>.<saver>) on this screen, or {}."""
-        return (self.plugins.saver_kinds(inbox).get(key, (None, None))[1]) or {}
+        """The manifest's screensaver of a plugin key (plugin:<plugin>.<saver>) on this screen, or {}. A preview inbox
+        belongs to the screen that compiled its layout (Manager.plugin_home)."""
+        home = self.plugin_home(inbox) if hasattr(self, 'plugin_home') else inbox
+        return (self.plugins.saver_kinds(home).get(key, (None, None))[1]) or {}
 
     async def photo_loop(self):
         """A pass when a screen's next photo is due (the passes otherwise follow Home Assistant's changes)."""

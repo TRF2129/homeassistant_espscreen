@@ -91,7 +91,9 @@ class Actions:
         placed, home = self.layout_tiles(inbox), self.plugin_home(inbox)
         if owner.kind == 'plugin_saver':
             entry, kind = self.plugins.saver_kinds(home).get(owner.key, (None, None))
-            chosen = ((self.saver_choice(screen).get('plugins') or {}).get(owner.key) or {}).get('entity', '')
+            target = ({'id': home, 'virtual': True} if self.plugins.virtual_screen(home)
+                      else (self.screen(home) if isinstance(home, str) else None) or screen)
+            chosen = ((self.saver_choice(target).get('plugins') or {}).get(owner.key) or {}).get('entity', '')
             return entry, kind, bool(owner.of) and owner.of == chosen
         parts = core.plugin_tile(owner.key)
         if not parts:

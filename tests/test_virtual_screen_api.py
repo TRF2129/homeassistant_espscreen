@@ -317,5 +317,77 @@ class VirtualScreenApiTests(test_portal.ManagerTests):
             self.manager.ha.send.assert_not_called()
 
 
+    async def test_virtual_preview_compiles_plugin_tiles_with_the_virtual_screen_context(self):
+        import json as jsonlib
+        import shutil
+        created = await self.create()
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = Path(tmp) / 'tessera-plugins'
+            shutil.copytree(Path(__file__).resolve().parent / 'fixtures' / 'plugins' / 'price_peek', folders / 'price_peek')
+            self.manager.plugins.config = Path(tmp) / 'esphome'
+            self.manager.plugins.config.mkdir()
+            result = await self.manager.plugins.apply(created['id'], {'add': [{'id': 'price_peek', 'source': 'folder'}]})
+            self.assertTrue(result.get('virtual'))
+            tile = {'id': 'aaaaaaaaaaaaaaaa', 'content': {'kind': 'plugin', 'plugin': 'price_peek', 'tile': 'day',
+                                                           'entityId': 'sensor.prices', 'options': {'today': 'born'}},
+                    'placement': {'row': 0, 'column': 0, 'columns': 2, 'rows': 1},
+                    'appearance': {'label': 'Prices'}, 'interaction': {}}
+            document = created['page_document']
+            draft = deepcopy(document['layout'])
+            draft['pages'][0]['tiles'] = [tile]
+            shape = {**created['shape'], 'columns': created['shape']['columns'], 'rows': created['shape']['rows']}
+            body = {'shape': shape, 'screen': created['id'], 'layout': draft}
+            response = await self.client.post('/api/firmware-preview', headers=self.headers, json=body)
+            self.assertEqual(response.status, 200, await response.text())
+            packets = await response.json()
+            encoded = jsonlib.dumps(packets['configuration'])
+            self.assertIn('plugin:price_peek.day', encoded)
+            # The tile is compiled with the virtual screen's own plugin record: its manifest names the entity it belongs
+            # to and its icon, not the plain placeholder of a plugin this screen lacks.
+            self.assertIn('sensor.prices', encoded)
+            self.assertIn('F0241', encoded)
+            self.assertNotIn('Plugin missing', encoded)
+
+    async def test_virtual_screen_saver_choice_and_plugin_fetch_steps(self):
+        import screen_saver
+        import shutil
+        created = await self.create()
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = Path(tmp) / 'tessera-plugins'
+            shutil.copytree(Path(__file__).resolve().parent / 'fixtures' / 'plugins' / 'host_probe', folders / 'host_probe')
+            manifest = folders / 'host_probe' / 'tessera-plugin.yaml'
+            text = manifest.read_text().replace(
+                '  ha_commands: ["call_service:calendar.get_events"]',
+                '  ha_commands: ["call_service:calendar.get_events"]\n  network: [example.org]')
+            text = text.replace('license: MIT', 'license: MIT\nprivacy: https://example.org/p\nattributes: [cloud]')
+            text = text.replace('  - { id: alarm, name: alarm, step: own, memory: 300, domains: [binary_sensor], when: { state: ["on"] } }',
+                                '  - { id: alarm, name: alarm, step: own, memory: 300, domains: [binary_sensor], data: detail }\n'
+                                'fetch:\n  - id: detail\n    url: https://example.org/x\n    every: 1h\n    map: { fields: { state: "state" } }')
+            manifest.write_text(text)
+            self.manager.plugins.config = Path(tmp) / 'esphome'
+            self.manager.plugins.config.mkdir()
+            self.manager.plugins.scan_folders()
+            result = await self.manager.plugins.apply(created['id'], {'add': [{'id': 'host_probe', 'source': 'folder'}]})
+            self.assertTrue(result.get('virtual'))
+            choice = {'show': True, 'order': ['plugin:host_probe.alarm', 'media', 'photos', 'camera', 'clock'],
+                      'off': [], 'plugins': {'plugin:host_probe.alarm': {'options': {}, 'entity': 'binary_sensor.motion'}}}
+            self.manager.savers.set('virtual:' + created['id'], choice)
+            screen = self.manager.plugins.virtual_screen(created['id'])
+            self.assertTrue(self.manager.saver_choice(screen)['show'])
+            self.manager.ha.states['binary_sensor.motion'] = {'state': 'on', 'attributes': {'friendly_name': 'Motion'}}
+            self.manager.plugins.saver_cache[(created['id'], 'plugin:host_probe.alarm')] = {'state': 'ok'}
+            steps = self.manager.plugins.saver_steps()
+            self.assertEqual([(i, k) for i, k, *_ in steps if i == created['id']], [(created['id'], 'plugin:host_probe.alarm')])
+            kinds = self.manager.plugins.saver_kinds(created['id'])
+            self.assertIn('plugin:host_probe.alarm', kinds)
+            message = self.manager.saver_message(screen, screen_saver.validate(choice))
+            self.assertEqual(message['k'], 'plugin')
+            self.assertEqual(message['pf']['p'], 'plugin:host_probe.alarm')
+            # The preview's saver question resolves the virtual screen's choice too.
+            preview = await (await self.client.post('/api/firmware-preview/saver', headers=self.headers,
+                json={'screen': created['id'], 'screensaver': screen_saver.validate(choice)})).json()
+            self.assertEqual(preview['k'], 'plugin')
+
+
 if __name__ == '__main__':
     unittest.main()

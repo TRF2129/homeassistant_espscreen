@@ -63,6 +63,13 @@ class Changes:
         given = {item['id']: item for item in body.get('add') or [] if isinstance(item, dict)}
         added = [Addition(step, given.get(step['entry'].id) or {}, self.store.get(inbox, step['entry'].id), bool(profile))
                  for step in plan['add']]
+        if virtual:
+            # No build settles a virtual screen's update later, so what it ran before is kept now: Back can return to it.
+            for addition in added:
+                had = self.store.get(inbox, addition.entry.id)
+                if had and had.get('state', 'active') == 'active' and had.get('version') != addition.record.get('version'):
+                    addition.record['before'] = {k: v for k, v in had.items()
+                                                 if k not in ('before', 'previous', 'failed_update', 'verified')}
         before = self.store.of(inbox)
         replaced = {*plan['remove'], *(addition.entry.id for addition in added)}
         text = None if virtual else self.sidecar(inbox, [record for record in before if record['id'] not in replaced]
@@ -165,7 +172,8 @@ class Changes:
         profile, host = self.manager.updates.resolve(screen)
         if screen.get('virtual'):
             now = {k: v for k, v in record.items() if k not in ('before', 'previous', 'failed_update', 'verified')}
-            self.store.put(inbox, dict(before, state='active', previous=now, changed=int(time.time())))
+            back = {k: v for k, v in before.items() if k not in ('previous', 'failed_update', 'verified')}
+            self.store.put(inbox, dict(back, state='active', previous=now, changed=int(time.time())))
             self._know_tiles()
             return {'written': True, 'built': False, 'virtual': True}
         if not profile or not host:
