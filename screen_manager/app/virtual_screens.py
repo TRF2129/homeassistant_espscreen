@@ -17,7 +17,7 @@ import atomic
 from page_layout import new_id
 from layout_store import Conflict
 from preview_limits import valid_canvas
-from core import SHAPES, board_shape
+from core import SHAPES
 
 VERSION = 1
 ID = re.compile(r'virtual\.[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?')
@@ -93,14 +93,6 @@ def _metadata(value, *, creating=False):
     shape = _shape(value.get('shape'))
     if 'board' in shape and shape['board'] != board:
         raise ValueError('Invalid virtual screen board.')
-    if board in SHAPES:
-        side = board_shape(SHAPES[board], orientation)
-        if not side.get('width'):
-            raise ValueError('Invalid virtual screen shape.')
-        if shape['width'] != side['width'] or shape['height'] != side['height']:
-            raise ValueError('Invalid virtual screen shape.')
-        if not takes_virtual_grid({'board': board, 'orientation': orientation, 'shape': shape}, shape['columns'], shape['rows']):
-            raise ValueError('Invalid virtual screen shape.')
     return {'id': identifier, 'name': name.strip(), 'shape': shape,
             'board': board, 'orientation': orientation,
             'revision': new_id() if creating else value.get('revision')}

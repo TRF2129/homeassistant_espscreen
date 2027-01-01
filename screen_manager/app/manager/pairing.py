@@ -116,6 +116,8 @@ class Pairing:
         # A pass still running for this inbox must not write its state back or keep trying: cancel it now, and remember
         # the inbox is gone so a pass that wakes before its cancellation lands exits too.
         self.removed.add(inbox)
+        while len(self.removed) > 256:
+            self.removed.pop()
         task = self.passes.pop(inbox, None)
         if task is not None and not task.done():
             task.cancel()

@@ -244,14 +244,14 @@ export const useInventoryStore = defineStore("inventory", () => {
   // inventory that arrived (a refresh answer or a live message) so an older failure cannot mark a newer connection
   // offline. A live message never cancels a full load of the catalogue: the full answer still lands, keeping the live
   // screens it overlapped.
-  let refreshSeq = 0, answerMark = 0, pendingFull: number | undefined;
+  let fullSeq = 0, lightSeq = 0, answerMark = 0, pendingFull: number | undefined;
   async function refresh(full = true) {
-    const asked = ++refreshSeq, before = answerMark, previousScreens = inventory.value.screens;
+    const asked = full ? ++fullSeq : ++lightSeq, before = answerMark, previousScreens = inventory.value.screens;
     try {
       const data = await getJson(full ? "inventory" : "inventory?light=1");
-      if (asked !== refreshSeq) return;
-      // A light answer carries only screens and update status: drop it if anything newer arrived while it was on its way.
-      if (!full && before !== answerMark) return;
+      // A full load is superseded only by another full load, never by a light poll; a light answer is dropped if
+      // anything newer arrived while it was on its way (it carries no catalogue).
+      if (full ? asked !== fullSeq : asked !== lightSeq || before !== answerMark) return;
       if (data.csrf) setCsrf(data.csrf);
       // A full answer that overlapped a live message keeps the live screens while taking the catalogue from the full answer.
       const liveScreens = full && before !== answerMark ? [...inventory.value.screens] : null;
@@ -266,7 +266,7 @@ export const useInventoryStore = defineStore("inventory", () => {
       }
       arrived();
     } catch {
-      if (asked === refreshSeq && before === answerMark) reachable.value = false;
+      if ((full ? asked === fullSeq : asked === lightSeq) && before === answerMark) reachable.value = false;
       // A full load that could not land gets another chance soon instead of waiting a poll interval.
       if (full && !loaded.value && !pendingFull) {
         pendingFull = window.setTimeout(() => { pendingFull = undefined; if (!loaded.value) void refresh(true); }, 1000);

@@ -5,7 +5,6 @@ import screen_hang
 from core import (board_of, FIRMWARE_MAX_BAR_ITEMS, FIRMWARE_MAX_PAGES, FIRMWARE_MAX_TILES, Grid, grid_of, orientation_at,
     PREVIEW_CEILINGS,
     ROTATION_MIN_FIRMWARE, shape_of, SHAPES, turns_of)
-from virtual_screens import takes_virtual_grid
 from page_layout import FORMAT as PAGE_FORMAT
 
 
@@ -107,11 +106,15 @@ class Grids:
 
     def virtual_record_grid(self, inbox, record=None):
         """The grid of a shared virtual document, from that document or its registry shape, never HA discovery."""
-        metadata = self.virtual_screens.get(inbox)
+        try:
+            metadata = self.virtual_screens.get(inbox)
+        except ValueError:
+            return None
         if record and record.get('format') == PAGE_FORMAT and metadata:
             source = record.get('sourceGrid') or {}
             columns, rows = source.get('columns'), source.get('rows')
-            if type(columns) is int and type(rows) is int and takes_virtual_grid(metadata, columns, rows):
+            if (type(columns) is int and type(rows) is int and 1 <= columns <= 8 and 1 <= rows <= 8
+                    and columns * rows <= 64):
                 return Grid(columns, rows, *PREVIEW_CEILINGS)
         if not metadata:
             return None

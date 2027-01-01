@@ -44,8 +44,8 @@ class Previews:
 
         A question with no revision at all (an older caller that names none) keeps its explicit legacy path. A named
         revision with no owner, an unknown or evicted revision, or another screen's owner is refused before a layout or
-        action can be selected. Shapes are compared on the fields both carry, so a caller that names the glass by its
-        size (the app-side drawer's picture question) is still held to the glass the layout was compiled for.
+        action can be selected. The shape must still match the glass the layout was compiled for; fields the caller does
+        not name (the app-side drawer's picture question names size, density and inks) are simply not compared.
         """
         if revision is None or revision == '':
             return ''
@@ -57,6 +57,8 @@ class Previews:
         if not isinstance(owner, str) or not owner or expected != owner:
             raise ValueError('This preview belongs to another screen; draw it again before asking.')
         if shape is not None:
+            if not isinstance(shape, dict):
+                raise ValueError('This preview changed shape; draw it again before asking.')
             wanted = self.preview_contexts.get(revision, {}).get('shape') or {}
             if (shape.get('width'), shape.get('height')) != (wanted.get('width'), wanted.get('height')):
                 raise ValueError('This preview changed shape; draw it again before asking.')

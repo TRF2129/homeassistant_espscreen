@@ -11,6 +11,7 @@ import { profileOf } from "./preview";
 export function questionOf(glass: Glass, { plugins, language, name }: { plugins: string[]; language: string; name: string }) {
   const { width, height, columns, rows, dpi, inks, pictures, dark, board } = glass;
   return {
+    screen: glass.pluginsOf.id,
     shape: { width, height, columns, rows, ...(board ? { board } : {}) },
     glass: { width, height, columns, rows, dpi, inks, pictures, dark, profile: profileOf(glass)?.key },
     language, settings: { name, values: settingsOf(glass.values) }, offset: -new Date().getTimezoneOffset() * 60,
